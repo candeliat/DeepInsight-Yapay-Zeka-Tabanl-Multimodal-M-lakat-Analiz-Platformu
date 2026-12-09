@@ -204,7 +204,10 @@ def main():
         origin = urlsplit(worker_origin)
         if origin.scheme != "https" or not origin.hostname or origin.username or origin.password or origin.path or origin.query or origin.fragment:
             raise SetupError("Worker origin gecersiz; yalnizca HTTPS origin girin.")
-        values = dotenv_values(ROOT / "backend/.env")
+        # Canlı yayın canlı veritabanına bağlanmalı: yerel backend/.env test
+        # projesini gösterebilir, canlı ayarlar varsa .env.prod.local'dan okunur.
+        prod_env = ROOT / "backend/.env.prod.local"
+        values = dotenv_values(prod_env if prod_env.exists() else ROOT / "backend/.env")
         for name in ("SUPABASE_URL", "SUPABASE_KEY", "LLM_API_KEY", "LLM_BASE_URL"):
             value = os.environ.get(name) or values.get(name)
             if value:

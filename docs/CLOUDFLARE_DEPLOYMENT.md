@@ -56,7 +56,7 @@ Mevcut Git takibinde gerçek `.env` dosyası bulunmaması, geçmişte anahtar s�
 Git geçmişi ve dağıtım logları ayrıca taranmalıdır; sızmış anahtar varsa döndürülmelidir.
 
 Supabase Auth Site URL ve izinli redirect listesi her projede kendi web alan adına ayarlanır.
-SQL `000`–`025` yeni test veritabanında denenir; prod'a uygulanmadan önce yedek ve geri dönüş
+SQL `000`–`026` test veritabanında (`deepinsight-test`) denenir; prod'a uygulanmadan önce yedek ve geri dönüş
 planı gerekir. Test ortamında gerçek CV, ses ve video kullanılmaz.
 
 ## Yayın sırası ve kabul koşulları

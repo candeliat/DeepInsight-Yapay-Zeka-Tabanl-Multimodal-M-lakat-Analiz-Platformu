@@ -10,7 +10,7 @@ credentials = json.loads((root / ".artifacts/hf-demo-access.json").read_text())
 with urlopen(f"https://huggingface.co/api/spaces/{credentials['space']}", timeout=30) as response:
     runtime = json.load(response).get("runtime", {})
 error = runtime.get("errorMessage", "")
-for secret in [*dotenv_values(root / "backend/.env").values(), credentials.get("password")]:
+for secret in [*dotenv_values(root / "backend/.env").values(), *dotenv_values(root / "backend/.env.prod.local").values(), credentials.get("password")]:
     if secret and len(secret) >= 8:
         error = error.replace(secret, "[REDACTED]")
 error = re.sub(r"hf_[A-Za-z0-9]+", "[REDACTED]", error)

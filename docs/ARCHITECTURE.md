@@ -94,7 +94,7 @@ Kullanıcıya ait tablolar (`interviews`, `cvs`, `job_postings`, `user_consents`
 `survey_responses`, `memberships`, `notifications`) `user_id` ile Supabase Auth kullanıcısına
 bağlanır. `llm_usage` her model denemesini (amaç, model, gecikme, token; içerik yok) tutar;
 yalnızca kurum bağlamındaki mülakat çağrıları `org_id` taşır.
-Şema `backend/sql/000…025` migration'larıyla kurulur (Supabase SQL Editor ya da MCP
+Şema `backend/sql/000…026` migration'larıyla kurulur (Supabase SQL Editor ya da MCP
 `apply_migration`); her dosyanın başında amacı ve çalıştırma notu vardır.
 
 ## Temel akışlar

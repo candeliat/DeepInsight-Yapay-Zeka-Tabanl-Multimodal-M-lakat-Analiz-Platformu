@@ -118,6 +118,7 @@ function TextInterviewContent() {
   // Profildeki hedef pozisyon, başka bir öneri yoksa rolü önceden doldurur.
   const target = user?.user_metadata?.target as string | undefined;
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/profil değeri forma bir kez aktarılır, kullanıcı sonra değiştirebilir
     if (target && !roleParam && !cvId && !jobId && !assignmentParam && !resumeParam) setRole(target.slice(0, 80));
   }, [target, roleParam, cvId, jobId, assignmentParam, resumeParam]);
 
@@ -160,6 +161,7 @@ function TextInterviewContent() {
   };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/profil değeri forma bir kez aktarılır, kullanıcı sonra değiştirebilir
     if (roleParam) setRole(roleParam.slice(0, 80));
     if (topicParam) setTopic(topicParam.slice(0, 120));
     if (difficultyParam && ["JUNIOR", "ORTA", "UZMAN"].includes(difficultyParam)) setDifficulty(difficultyParam);
@@ -167,6 +169,7 @@ function TextInterviewContent() {
 
   useEffect(() => {
     if (!assignmentParam) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
       setAssignment(null);
       return;
     }
@@ -196,6 +199,7 @@ function TextInterviewContent() {
   // İlan varsa öneriler ilandan, yoksa CV profilinden gelir.
   useEffect(() => {
     if (!cvId && !jobId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
       setCv(null);
       setJob(null);
       return;

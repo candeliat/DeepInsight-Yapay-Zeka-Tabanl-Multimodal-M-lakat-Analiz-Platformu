@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { extractErrorMessage } from "@/lib/apiError";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -25,6 +26,7 @@ export default function LoginPage() {
   // Kayıttan yönlendirildiyse bilgi ver (e-posta doğrulaması gerekebilir).
   const [registered, setRegistered] = useState(false);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- window/URL yalnızca istemcide okunabilir (SSR ile hidrasyon uyumsuzluğu olmasın)
     setRegistered(new URLSearchParams(window.location.search).has("registered"));
   }, []);
   const { setToken, fetchProfile, isLoading } = useAuthStore();
@@ -46,8 +48,8 @@ export default function LoginPage() {
       await fetchProfile(); // Automatically load the user profile
       
       router.push("/dashboard");
-    } catch (err: any) {
-      setErrorStr(err.response?.data?.detail || "Giriş başarısız, lütfen bilgilerinizi kontrol edin.");
+    } catch (err: unknown) {
+      setErrorStr(extractErrorMessage(err, "Giriş başarısız, lütfen bilgilerinizi kontrol edin."));
     }
   };
 

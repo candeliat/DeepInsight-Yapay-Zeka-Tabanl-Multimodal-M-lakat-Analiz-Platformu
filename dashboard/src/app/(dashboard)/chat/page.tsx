@@ -29,7 +29,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { ScoreCard } from "@/components/interview/ScoreCard";
 import { LanguageToggle } from "@/components/interview/LanguageToggle";
-import type { InterviewLanguage } from "@/services/chatService";
+import type { InterviewAnalytics, InterviewLanguage } from "@/services/chatService";
 import { BEHAVIORAL_TOPIC, isBehavioralTopic, StarCoachingCard, StarSummary } from "@/components/interview/StarCoaching";
 import { useInterviewTurns } from "@/hooks/useInterviewTurns";
 import { Input } from "@/components/ui/Input";
@@ -38,11 +38,28 @@ import Link from "next/link";
 import { accountService, ConsentStatus } from "@/services/accountService";
 import { useAuthStore } from "@/store/useAuthStore";
 
-// Tarayıcı uyumluluğu için SpeechRecognition türleri
+// Tarayıcı uyumluluğu için SpeechRecognition türleri (TypeScript'in DOM
+// kütüphanesinde yok; sadece bu sayfanın kullandığı kısım tanımlanır).
+interface SpeechRecognitionResultEventLike {
+  resultIndex: number;
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionResultEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+
 declare global {
   interface Window {
-    SpeechRecognition: any;
-    webkitSpeechRecognition: any;
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
   }
 }
 
@@ -79,6 +96,7 @@ export default function InterviewRoomPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/profil değeri forma bir kez aktarılır, kullanıcı sonra değiştirebilir
     if (target) setRole(target.slice(0, 80));
   }, [target]);
 
@@ -98,6 +116,7 @@ export default function InterviewRoomPage() {
   // Seçilen CV/ilan yüklenir; rol/konu/zorluk önerilir (kullanıcı değiştirebilir). İlan varsa öneri ilandan.
   useEffect(() => {
     if (!cvId && !jobId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
       setCv(null);
       setJob(null);
       return;
@@ -134,7 +153,7 @@ export default function InterviewRoomPage() {
     useInterviewTurns(interviewId);
   const [isListening, setIsListening] = useState(false);
   const [evaluation, setEvaluation] = useState<EvaluationData | null>(null);
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [analytics, setAnalytics] = useState<InterviewAnalytics | null>(null);
   const [spokenWordIndex, setSpokenWordIndex] = useState(-1);
   const [mediaError, setMediaError] = useState<string | null>(null);
   // Video analizi başarısız olur ya da zamanında bitmezse sonuç ekranında söylenir (sessizce eksik kalmasın).
@@ -145,7 +164,7 @@ export default function InterviewRoomPage() {
 
   // Referanslar
   const videoRef = useRef<HTMLVideoElement>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
@@ -233,7 +252,7 @@ export default function InterviewRoomPage() {
       recognition.interimResults = true;
       recognition.lang = "tr-TR";
 
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event: SpeechRecognitionResultEventLike) => {
         let finalTranscript = "";
         for (let i = event.resultIndex; i < event.results.length; ++i) {
           if (event.results[i].isFinal) {
@@ -245,7 +264,7 @@ export default function InterviewRoomPage() {
         }
       };
 
-      recognition.onerror = (event: any) => {
+      recognition.onerror = (event: { error: string }) => {
         console.error("Speech recognition error", event.error);
         setIsListening(false);
       };
@@ -375,6 +394,71 @@ export default function InterviewRoomPage() {
     }
   };
 
+  // AI Analiz Durumu Sorgulama (Polling)
+  const pollAnalysisStatus = (id: string, initialEvaluation: EvaluationData | null) => {
+    let attempts = 0;
+    const maxAttempts = 120; // maks 5 dakika
+
+    // Interval id'sini bir ref'te tutuyoruz ki component unmount olursa
+    // (kullanıcı ANALYZING ekranındayken başka sayfaya geçerse) yukarıdaki
+    // temizleme useEffect'i bu interval'i durdurabilsin — aksi halde
+    // unmount olmuş component'te setState çağrılmaya devam eder ve
+    // kullanıcı ayrıldıktan sonra bile arka planda gereksiz istek atılır.
+    let polls = 0;
+    pollIntervalRef.current = setInterval(async () => {
+      attempts++;
+      polls++;
+      // Sırada beklenen süre analiz süresinden sayılmaz; yine de 30 dakikada bir üst sınır var.
+      if (attempts > maxAttempts || polls > 720) {
+        clearInterval(pollIntervalRef.current!);
+        pollIntervalRef.current = null;
+        setAnalysisNote("Video analizi zamanında bitmedi. Tamamlanırsa Mülakatlarım'daki raporda görünür.");
+        setEvaluation(initialEvaluation);
+        setCurrentState("RESULTS");
+        return;
+      }
+
+      try {
+        const response = await api.get(`/api/v1/analytics/status/${id}`);
+        const status = response.data.analysis_status;
+
+        if (status === "queued") {
+          attempts--;
+          const ahead = response.data.queue_position;
+          setAnalyzingStatusText(
+            ahead
+              ? `Analiz sırada: önünüzde ${ahead} analiz var. Sıranız gelince otomatik başlayacak; lütfen ayrılmayın.`
+              : "Analiz sırada; birazdan başlayacak. Lütfen ayrılmayın.",
+          );
+        } else if (status === "processing") {
+          setAnalyzingStatusText("Yapay Zekamız mülakat performansını, göz temasını ve konuşma tonunu inceliyor. Lütfen ayrılmayın...");
+        } else if (status === "completed") {
+          clearInterval(pollIntervalRef.current!);
+          pollIntervalRef.current = null;
+          // Analiz bitti! Detayları alıp sonuçlar ekranına yansıt
+          try {
+            const results = await chatService.getInterviewAnalytics(id);
+            setAnalytics(results);
+          } catch (e) {
+            console.warn("Analiz sonuçları alınamadı:", e);
+          }
+          setEvaluation(initialEvaluation);
+          setCurrentState("RESULTS");
+          speakText("Mülakat analizi tamamlandı. Sonuçlarınızı inceleyebilirsiniz.");
+        } else if (status === "failed") {
+          clearInterval(pollIntervalRef.current!);
+          pollIntervalRef.current = null;
+          console.warn("Video analizi başarısız oldu:", response.data.error_message);
+          setAnalysisNote("Video analizi tamamlanamadı; göz teması ve konuşma ölçümleri bu mülakatta yok. Skorlarınız cevaplarınıza göre hesaplandı.");
+          setEvaluation(initialEvaluation);
+          setCurrentState("RESULTS");
+        }
+      } catch (error) {
+        console.error("Durum sorgulama hatası:", error);
+      }
+    }, 2500);
+  };
+
   // Mülakat bir değerlendirmeyle tamamlandığında ortak sonlandırma akışı:
   // kamerayı durdur, arka planda kaydedilen videoyu yükle, AI video/ses
   // analizinin bitmesini bekle (polling). Hem streaming hem (varsa) eski
@@ -454,71 +538,6 @@ export default function InterviewRoomPage() {
     silenceVoice();
     // Soru sayısına bakmaksızın o ana kadarki cevaplarla nihai değerlendirmeyi zorlar.
     return finishEarly(finalizeInterview);
-  };
-
-  // AI Analiz Durumu Sorgulama (Polling)
-  const pollAnalysisStatus = (id: string, initialEvaluation: any) => {
-    let attempts = 0;
-    const maxAttempts = 120; // maks 5 dakika
-
-    // Interval id'sini bir ref'te tutuyoruz ki component unmount olursa
-    // (kullanıcı ANALYZING ekranındayken başka sayfaya geçerse) yukarıdaki
-    // temizleme useEffect'i bu interval'i durdurabilsin — aksi halde
-    // unmount olmuş component'te setState çağrılmaya devam eder ve
-    // kullanıcı ayrıldıktan sonra bile arka planda gereksiz istek atılır.
-    let polls = 0;
-    pollIntervalRef.current = setInterval(async () => {
-      attempts++;
-      polls++;
-      // Sırada beklenen süre analiz süresinden sayılmaz; yine de 30 dakikada bir üst sınır var.
-      if (attempts > maxAttempts || polls > 720) {
-        clearInterval(pollIntervalRef.current!);
-        pollIntervalRef.current = null;
-        setAnalysisNote("Video analizi zamanında bitmedi. Tamamlanırsa Mülakatlarım'daki raporda görünür.");
-        setEvaluation(initialEvaluation);
-        setCurrentState("RESULTS");
-        return;
-      }
-
-      try {
-        const response = await api.get(`/api/v1/analytics/status/${id}`);
-        const status = response.data.analysis_status;
-
-        if (status === "queued") {
-          attempts--;
-          const ahead = response.data.queue_position;
-          setAnalyzingStatusText(
-            ahead
-              ? `Analiz sırada: önünüzde ${ahead} analiz var. Sıranız gelince otomatik başlayacak; lütfen ayrılmayın.`
-              : "Analiz sırada; birazdan başlayacak. Lütfen ayrılmayın.",
-          );
-        } else if (status === "processing") {
-          setAnalyzingStatusText("Yapay Zekamız mülakat performansını, göz temasını ve konuşma tonunu inceliyor. Lütfen ayrılmayın...");
-        } else if (status === "completed") {
-          clearInterval(pollIntervalRef.current!);
-          pollIntervalRef.current = null;
-          // Analiz bitti! Detayları alıp sonuçlar ekranına yansıt
-          try {
-            const results = await chatService.getInterviewAnalytics(id);
-            setAnalytics(results);
-          } catch (e) {
-            console.warn("Analiz sonuçları alınamadı:", e);
-          }
-          setEvaluation(initialEvaluation);
-          setCurrentState("RESULTS");
-          speakText("Mülakat analizi tamamlandı. Sonuçlarınızı inceleyebilirsiniz.");
-        } else if (status === "failed") {
-          clearInterval(pollIntervalRef.current!);
-          pollIntervalRef.current = null;
-          console.warn("Video analizi başarısız oldu:", response.data.error_message);
-          setAnalysisNote("Video analizi tamamlanamadı; göz teması ve konuşma ölçümleri bu mülakatta yok. Skorlarınız cevaplarınıza göre hesaplandı.");
-          setEvaluation(initialEvaluation);
-          setCurrentState("RESULTS");
-        }
-      } catch (error) {
-        console.error("Durum sorgulama hatası:", error);
-      }
-    }, 2500);
   };
 
   // ----------------------------------------------------------------------

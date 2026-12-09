@@ -39,6 +39,7 @@ export function InvitePanel({
   }, [orgId, onError]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- veri yükleme: istek başlarken loading/hata durumu sıfırlanır
     loadPending();
   }, [loadPending]);
 

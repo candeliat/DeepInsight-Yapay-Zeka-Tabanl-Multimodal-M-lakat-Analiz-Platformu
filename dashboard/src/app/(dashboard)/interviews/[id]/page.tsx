@@ -8,7 +8,8 @@ import { BAND_BADGE, scoreBand } from "@/lib/scoreBand";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { StarCoachingCard, StarSummary } from "@/components/interview/StarCoaching";
-import type { StarAnalysis } from "@/services/chatService";
+import type { InterviewAnalytics, InterviewDetail, StarAnalysis } from "@/services/chatService";
+import { extractErrorMessage } from "@/lib/apiError";
 import {
   Loader2,
   Brain,
@@ -47,8 +48,8 @@ export default function InterviewDetailPage() {
   const id = params?.id as string;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [interview, setInterview] = useState<any>(null);
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [interview, setInterview] = useState<InterviewDetail | null>(null);
+  const [analytics, setAnalytics] = useState<InterviewAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -68,8 +69,8 @@ export default function InterviewDetailPage() {
         } catch (analyticsErr) {
           console.warn("Bu mülakat için henüz AI video/ses analizi bulunamadı.", analyticsErr);
         }
-      } catch (err: any) {
-        setError(err.message || "Mülakat detayları yüklenirken hata oluştu.");
+      } catch (err: unknown) {
+        setError(extractErrorMessage(err, "Mülakat detayları yüklenirken hata oluştu."));
       } finally {
         setLoading(false);
       }
@@ -135,7 +136,7 @@ export default function InterviewDetailPage() {
   // 2. Duygu Dağılımı Verisi
   const emotionData = analytics?.emotion_distribution
     ? Object.entries(analytics.emotion_distribution)
-        .map(([name, value]: any) => ({
+        .map(([name, value]) => ({
           name: name === "happy" ? "Mutlu" :
                 name === "sad" ? "Üzgün" :
                 name === "angry" ? "Öfkeli" :
@@ -149,7 +150,7 @@ export default function InterviewDetailPage() {
 
   // Marka paletiyle uyumlu, ölçülü bir kategorik renk seti (Tailwind
   // varsayılan gökkuşağı yerine).
-  const EMOTION_COLORS = {
+  const EMOTION_COLORS: Record<string, string> = {
     "Mutlu": "#10b981",    // success
     "Üzgün": "#4a90a4",    // muted teal-mavi
     "Öfkeli": "#ba1a1a",   // destructive
@@ -161,7 +162,7 @@ export default function InterviewDetailPage() {
 
   // 3. Dolgu Kelimeleri Verisi
   const fillerWordsData = analytics?.filler_words_detail
-    ? Object.entries(analytics.filler_words_detail).map(([name, count]: any) => ({
+    ? Object.entries(analytics.filler_words_detail).map(([name, count]) => ({
         name: name.toUpperCase(),
         Adet: count
       }))
@@ -373,15 +374,15 @@ export default function InterviewDetailPage() {
                       paddingAngle={3}
                       dataKey="value"
                     >
-                      {emotionData.map((entry: any, index: number) => (
+                      {emotionData.map((entry, index) => (
                         <Cell
                           key={`cell-${index}`}
-                          fill={(EMOTION_COLORS as any)[entry.name] || "#8a8b93"}
+                          fill={EMOTION_COLORS[entry.name] || "#8a8b93"}
                         />
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value: any) => [`%${value}`, "Oran"]}
+                      formatter={(value) => [`%${value}`, "Oran"]}
                       contentStyle={{ borderRadius: "12px", border: "1px solid var(--border)" }}
                     />
                   </PieChart>
@@ -400,11 +401,11 @@ export default function InterviewDetailPage() {
                 </span></p>
 
                 <div className="grid grid-cols-2 gap-2">
-                  {emotionData.map((entry: any, index: number) => (
+                  {emotionData.map((entry, index) => (
                     <div key={index} className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                       <div
                         className="w-3 h-3 rounded-full shrink-0"
-                        style={{ backgroundColor: (EMOTION_COLORS as any)[entry.name] || "#8a8b93" }}
+                        style={{ backgroundColor: EMOTION_COLORS[entry.name] || "#8a8b93" }}
                       />
                       <span>{entry.name}: %{entry.value}</span>
                     </div>
@@ -478,7 +479,7 @@ export default function InterviewDetailPage() {
             </h2>
           </div>
           <div className="divide-y divide-border">
-            {messages.map((msg: any, i: number) => (
+            {messages.map((msg, i) => (
               <div key={i} className={`p-6 transition-colors hover:bg-muted ${msg.role === 'model' ? 'bg-muted/30' : 'bg-card'}`}>
                 <div className="flex flex-col space-y-2">
                   <div className="flex items-center gap-2">

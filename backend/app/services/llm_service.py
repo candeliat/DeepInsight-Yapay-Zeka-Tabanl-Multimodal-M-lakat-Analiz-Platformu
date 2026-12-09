@@ -819,6 +819,10 @@ class LLMService:
                 f.write(audio_bytes)
 
             try:
+                if settings.ANALYSIS_BACKEND == "huggingface":
+                    from app.services.hf_analysis_service import analyze_recording
+                    remote = await asyncio.to_thread(analyze_recording, temp_path, "en" if language == "en" else "tr")
+                    return remote["transcript"]
                 model = await asyncio.to_thread(get_whisper_model)
                 audio = await asyncio.to_thread(load_audio, temp_path)
                 result = await asyncio.to_thread(

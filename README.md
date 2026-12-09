@@ -97,6 +97,8 @@ Canlı durum ve kullanım: **Admin paneli → Yapay zekâ envanteri / kullanım�
 
 ## Dokümantasyon
 
+- [Ücretsiz Cloudflare Workers + Hugging Face yayın durumu](docs/FREE_HOSTING.md)
+
 - [Mimari ve veri modeli](docs/ARCHITECTURE.md)
 - [API uç noktaları](docs/API.md) (koddan üretilir: `cd backend && python -m scripts.generate_api_doc`)
 - [Güvenlik ve KVKK tasarımı](docs/SECURITY_AND_KVKK.md)
@@ -143,7 +145,7 @@ anahtarı (varsayılan: NVIDIA build.nvidia.com). FFmpeg'in ayrıca kurulması g
 
 ```bash
 cd backend && pytest tests -q            # ~510 test, Supabase/LLM mock'lu
-cd dashboard && npx tsc --noEmit && npx eslint src
+cd dashboard && npm run typecheck && npx eslint src
 cd mobile && npx tsc --noEmit && npx expo lint
 cd e2e && npm test                       # ~115 Playwright testi (web + mobil web), backend taklitli
 ```

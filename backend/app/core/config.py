@@ -15,6 +15,11 @@ class Settings:
     Centralized configuration management for the application.
     Reads from environment variables.
     """
+    APP_ENV: str = os.getenv("APP_ENV", "development")
+    CORS_ORIGINS: str = os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3002,http://127.0.0.1:3002,http://localhost:8081",
+    )
     # Mülakat LLM motoru için OpenAI-uyumlu herhangi bir sağlayıcı (OpenRouter,
     # NVIDIA build.nvidia.com, vb.) kullanılabilir — base_url + model isimleri
     # sağlayıcıya göre değişir (bkz. llm_service.py FREE_MODELS).
@@ -26,6 +31,12 @@ class Settings:
     # Auth -> URL Configuration -> Redirect URLs listesine eklenmiş olmalı.
     PASSWORD_RESET_REDIRECT: str = os.getenv("PASSWORD_RESET_REDIRECT", "http://localhost:3002/reset-password")
     WHISPER_MODEL: str = os.getenv("WHISPER_MODEL", "small")
+    ANALYSIS_BACKEND: str = os.getenv("ANALYSIS_BACKEND", "local").strip().lower()
+    HF_ANALYSIS_SPACE: str = os.getenv("HF_ANALYSIS_SPACE", "candeliat/deneme")
+    HF_ANALYSIS_URL: str = os.getenv("HF_ANALYSIS_URL", "")
+    HF_ANALYSIS_USERNAME: str = os.getenv("HF_ANALYSIS_USERNAME", "")
+    HF_ANALYSIS_PASSWORD: str = os.getenv("HF_ANALYSIS_PASSWORD", "")
+    HF_ANALYSIS_STAGE_TIMEOUT: float = float(os.getenv("HF_ANALYSIS_STAGE_TIMEOUT", "240"))
     TEMP_UPLOAD_DIR: str = os.getenv("TEMP_UPLOAD_DIR", str(Path(__file__).resolve().parent.parent.parent / "temp_uploads"))
     ANALYSIS_FPS: int = int(os.getenv("ANALYSIS_FPS", "1"))
     # Aynı anda çalışan video analizi sayısı (her biri GB'larca bellek kullanır) ve sırada

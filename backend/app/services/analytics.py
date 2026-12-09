@@ -615,6 +615,13 @@ def run_full_analysis(
     _update_analysis_status(interview_id, "processing")
 
     try:
+        if settings.ANALYSIS_BACKEND == "huggingface":
+            from app.services.hf_analysis_service import analyze_recording
+            result = analyze_recording(file_path, _interview_language(interview_id))
+            save_analytics_to_db({"interview_id": interview_id, **result})
+            return
+        if settings.ANALYSIS_BACKEND != "local":
+            raise RuntimeError("ANALYSIS_BACKEND must be local or huggingface")
         audio_path = file_path
         frames = []
 

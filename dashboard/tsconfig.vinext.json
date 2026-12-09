@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "vite.config.ts",
+    "cloudflare.config.ts",
+    ".cloudflare/types/**/*.d.ts",
+    ".next/types/routes.d.ts"
+  ],
+  "exclude": ["node_modules", ".next-demo"]
+}

@@ -1,0 +1,17 @@
+# ZeroGPU provides its own CUDA runtime. Do not install CUDA/system drivers.
+gradio==6.31.0
+spaces
+torch==2.9.1
+openai-whisper==20250625
+tensorflow==2.21.0
+tf-keras==2.21.0
+deepface==0.0.101
+mtcnn==1.0.0
+mediapipe==1.0.1
+librosa==1.0.0
+soundfile==0.14.0
+imageio-ffmpeg==0.6.0
+opencv-python-headless==5.0.0.93
+python-dotenv==1.2.3
+# Let the Python 3.12 resolver select versions compatible with TF and MediaPipe.
+numpy

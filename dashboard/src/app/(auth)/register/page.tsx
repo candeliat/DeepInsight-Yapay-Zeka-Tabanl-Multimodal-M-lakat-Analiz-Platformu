@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { extractErrorMessage } from "@/lib/apiError";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -62,8 +63,8 @@ export default function RegisterPage() {
 
       // Supabase e-posta doğrulaması açıksa kullanıcı önce e-postasını onaylamalı; giriş sayfası bunu söyler.
       router.push("/login?registered=1");
-    } catch (err: any) {
-      setErrorStr(err.response?.data?.detail || "Kayıt olurken bir hata oluştu.");
+    } catch (err: unknown) {
+      setErrorStr(extractErrorMessage(err, "Kayıt olurken bir hata oluştu."));
     } finally {
       setIsLoading(false);
     }

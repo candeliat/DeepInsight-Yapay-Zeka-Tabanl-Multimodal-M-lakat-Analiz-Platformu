@@ -9,11 +9,12 @@ interface UserProfile {
   user_metadata: {
     first_name?: string;
     last_name?: string;
-    [key: string]: any;
+    target?: string;
+    [key: string]: unknown;
   };
   app_metadata: {
     role?: string;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 }
 

@@ -52,6 +52,10 @@ jobs:
           (cd mobile && npx tsc --noEmit)
           (cd e2e && npx tsc --noEmit)
 
+      - name: Dashboard lint
+        working-directory: dashboard
+        run: npx eslint . --max-warnings 0
+
       # Kurulu Google Chrome kullanılır (playwright.config.ts: channel 'chrome'); runner'da yoksa kurulur.
       - name: Chrome
         working-directory: e2e

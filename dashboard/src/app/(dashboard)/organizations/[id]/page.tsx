@@ -75,7 +75,8 @@ export default function OrganizationPanelPage() {
   const [exporting, setExporting] = useState(false);
   const [reporting, setReporting] = useState(false);
 
-  const isAdmin = myRole === "org_admin" || user?.app_metadata?.role === "admin";
+  const platformRole = user?.app_metadata?.role;
+  const isAdmin = myRole === "org_admin" || platformRole === "admin";
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,7 +97,7 @@ export default function OrganizationPanelPage() {
       setSettingsQuota(ov.org.monthly_interview_quota ? String(ov.org.monthly_interview_quota) : "");
       const r = ov.org.rubric;
       setRubric(r ? { technical: String(r.technical), confidence: String(r.confidence), vocabulary: String(r.vocabulary) } : { technical: "", confidence: "", vocabulary: "" });
-      if (role === "org_admin" || user?.app_metadata?.role === "admin") {
+      if (role === "org_admin" || platformRole === "admin") {
         setDetail(await orgService.get(orgId));
       }
     } catch (e) {
@@ -104,7 +105,7 @@ export default function OrganizationPanelPage() {
     } finally {
       setLoading(false);
     }
-  }, [orgId, user?.app_metadata?.role, groupFilter]);
+  }, [orgId, platformRole, groupFilter]);
 
   const reloadGroups = useCallback(async () => {
     try {
@@ -115,6 +116,7 @@ export default function OrganizationPanelPage() {
   }, [orgId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- veri yükleme: istek başlarken loading/hata durumu sıfırlanır
     load();
   }, [load]);
 

@@ -57,6 +57,52 @@ export interface ChatStreamDoneData {
 export type StarComponent = "situation" | "task" | "action" | "result";
 
 /** Davranışsal mülakatta bir cevabın kural tabanlı STAR analizi (bkz. backend star_service). */
+/** GET /api/v1/interview/me satırı (backend: schemas/interview.py InterviewSummary). */
+export interface InterviewSummary {
+  id: string;
+  user_id: string;
+  role: string;
+  topic: string;
+  difficulty?: string | null;
+  language?: InterviewLanguage | null;
+  status: string;
+  technical_score: number | null;
+  confidence_score: number | null;
+  vocabulary_score: number | null;
+  average_score: number | null;
+  objective_confidence_pct?: number | null;
+  created_at: string;
+}
+
+export interface InterviewMessage {
+  role: string;
+  content: string;
+  created_at: string;
+  coaching?: StarAnalysis | null;
+}
+
+/** GET /api/v1/interview/{id} */
+export interface InterviewDetail extends InterviewSummary {
+  feedback: string | null;
+  messages: InterviewMessage[];
+}
+
+/** GET /api/v1/analytics/results/{id} (backend: schemas/analytics.py AnalyticsResponse). */
+export interface InterviewAnalytics {
+  interview_id: string;
+  confidence_pct: number;
+  eye_contact_pct: number;
+  pause_count: number;
+  filler_word_count: number;
+  filler_words_detail: Record<string, number>;
+  speech_rate_wpm: number;
+  dominant_emotion: string;
+  emotion_distribution: Record<string, number>;
+  transcript: string;
+  analysis_status: string;
+  error_message: string | null;
+}
+
 export interface StarAnalysis {
   components: Record<StarComponent, boolean>;
   score: number;
@@ -210,7 +256,7 @@ export const chatService = {
   /**
    * Kullanıcının geçmiş mülakatlarını getirir (auth token üzerinden me endpointi).
    */
-  async getMyInterviews(): Promise<any[]> {
+  async getMyInterviews(): Promise<InterviewSummary[]> {
     try {
       const response = await api.get(`/api/v1/interview/me`);
       return response.data;
@@ -235,7 +281,7 @@ export const chatService = {
   /**
    * Belirli bir mülakatın detaylarını getirir (skorlar, mesajlar, feedback).
    */
-  async getInterviewDetail(id: string): Promise<any> {
+  async getInterviewDetail(id: string): Promise<InterviewDetail> {
     try {
       const response = await api.get(`/api/v1/interview/${id}`);
       return response.data;
@@ -250,7 +296,7 @@ export const chatService = {
   /**
    * Kaydedilen mülakat videosunu backend'e yükler.
    */
-  async uploadRecording(interviewId: string, file: Blob, filename: string): Promise<any> {
+  async uploadRecording(interviewId: string, file: Blob, filename: string): Promise<{ interview_id: string; status: string; queue_position?: number | null }> {
     try {
       const formData = new FormData();
       formData.append("file", file, filename);
@@ -278,7 +324,7 @@ export const chatService = {
   /**
    * Mülakata ait yapay zeka analiz sonuçlarını getirir.
    */
-  async getInterviewAnalytics(interviewId: string): Promise<any> {
+  async getInterviewAnalytics(interviewId: string): Promise<InterviewAnalytics> {
     try {
       const token = Cookies.get("token");
       const headers: Record<string, string> = {};
@@ -289,9 +335,10 @@ export const chatService = {
         headers,
       });
       return response.data;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const e = error as { response?: { data?: { detail?: string } }, message?: string };
       throw new Error(
-        error.response?.data?.detail ?? `API hatası: ${error.message}`
+        e.response?.data?.detail ?? `API hatası: ${e.message}`
       );
     }
   },

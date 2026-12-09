@@ -25,6 +25,7 @@ export default function ResetPasswordPage() {
     const hash = new URLSearchParams(window.location.hash.slice(1));
     const accessToken = hash.get("access_token");
     if (accessToken && hash.get("type") === "recovery") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- window/URL yalnızca istemcide okunabilir (SSR ile hidrasyon uyumsuzluğu olmasın)
       setToken(accessToken);
       // Token'ı adres çubuğundan ve tarayıcı geçmişinden kaldır.
       window.history.replaceState(null, "", window.location.pathname);

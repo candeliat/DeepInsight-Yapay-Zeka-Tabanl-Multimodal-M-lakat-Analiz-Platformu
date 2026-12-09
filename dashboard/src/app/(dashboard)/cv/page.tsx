@@ -91,6 +91,7 @@ export default function CVPage() {
   }, [selectCv]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- veri yükleme: istek başlarken loading/hata durumu sıfırlanır
     loadAll();
   }, [loadAll]);
 

@@ -78,6 +78,7 @@ export default function QuestionBankPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- veri yükleme: istek başlarken loading/hata durumu sıfırlanır
     load();
   }, [load]);
 

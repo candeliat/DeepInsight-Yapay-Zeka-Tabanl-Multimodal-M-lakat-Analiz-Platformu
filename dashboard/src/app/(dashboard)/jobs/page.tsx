@@ -97,11 +97,13 @@ export default function JobsPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- veri yükleme: istek başlarken loading/hata durumu sıfırlanır
     load();
   }, [load]);
 
   // Seçili ilan + CV için daha önce yapılmış eşleştirme varsa göster.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
     setMatch(null);
     if (!selectedJobId || !selectedCvId) return;
     let cancelled = false;

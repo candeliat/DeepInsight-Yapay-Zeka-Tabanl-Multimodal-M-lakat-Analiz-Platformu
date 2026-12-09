@@ -6,13 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Calendar, ChevronRight, Video, Briefcase, BarChart, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useAuthStore } from "@/store/useAuthStore";
-import { chatService } from "@/services/chatService";
+import { chatService, type InterviewSummary } from "@/services/chatService";
 import { BAND_BADGE, scoreBand } from "@/lib/scoreBand";
 
 export default function InterviewsPage() {
-  const { user } = useAuthStore();
-  const [interviews, setInterviews] = useState<any[]>([]);
+  const [interviews, setInterviews] = useState<InterviewSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

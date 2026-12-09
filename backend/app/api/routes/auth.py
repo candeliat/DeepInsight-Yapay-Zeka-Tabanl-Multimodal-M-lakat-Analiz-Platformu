@@ -110,8 +110,8 @@ async def register(user_data: UserCreate):
         
         # In a real app, you might want to return a specific profile structure
         return {"message": "User registered successfully", "user": response.user.model_dump() if response.user else None}
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=400, detail="Kayıt tamamlanamadı. Bilgilerinizi kontrol edip tekrar deneyin.") from None
 
 @router.post("/login", response_model=TokenResponse)
 def login(user_data: UserLogin):
@@ -140,11 +140,11 @@ def login(user_data: UserLogin):
             refresh_token=response.session.refresh_token,
             user=response.user.model_dump() if response.user else {}
         )
-    except Exception as e:
+    except Exception:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Login failed: {str(e)}"
-        )
+            detail="E-posta veya şifre hatalı ya da giriş şu an tamamlanamıyor."
+        ) from None
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr

@@ -8,6 +8,7 @@ import tempfile
 from collections import defaultdict
 from contextvars import ContextVar
 from typing import Any, Callable, Dict, Optional
+from urllib.parse import urlsplit
 
 from openai import AsyncOpenAI, RateLimitError, NotFoundError, APIStatusError
 from pydantic import BaseModel, field_validator
@@ -249,6 +250,21 @@ class LLMService:
     # prompt zaten yalnızca JSON istiyor ve _extract_json_object metinden ayıklıyor.
     JSON_MODE_UNSUPPORTED = {"openai/gpt-oss-20b"}
 
+    DIRECT_OUTPUT_PURPOSES = {
+        "cv_profile", "question", "question_from_bank", "question_candidate",
+        "question_stream", "question_from_bank_stream",
+    }
+
+    @classmethod
+    def _generation_options(cls, model: str, purpose: str) -> dict:
+        # Keep the short-response budget for visible output, on NIM models
+        # whose documented chat template supports disabling thinking.
+        if (purpose in cls.DIRECT_OUTPUT_PURPOSES
+                and urlsplit(settings.LLM_BASE_URL).hostname == "integrate.api.nvidia.com"
+                and model in {"nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b"}):
+            return {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
+        return {}
+
     def __init__(self):
         self.client = AsyncOpenAI(
             base_url=settings.LLM_BASE_URL,
@@ -377,6 +393,7 @@ class LLMService:
                 }
                 if json_mode and model_name not in self.JSON_MODE_UNSUPPORTED:
                     kwargs["response_format"] = {"type": "json_object"}
+                kwargs.update(self._generation_options(model_name, purpose))
                 if attempt_timeout and attempt_timeout > settings.LLM_REQUEST_TIMEOUT:
                     # Akışsız istekte httpx okuma sınırı tüm cevabı kapsar; deneme sınırından kısa kalmasın.
                     kwargs["timeout"] = attempt_timeout
@@ -644,6 +661,7 @@ class LLMService:
                     max_tokens=max_tokens,
                     stream=True,
                     stream_options={"include_usage": True},
+                    **self._generation_options(model_name, purpose),
                 )
                 try:
                     async for chunk in stream:

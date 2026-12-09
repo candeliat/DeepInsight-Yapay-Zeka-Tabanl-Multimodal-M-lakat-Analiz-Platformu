@@ -520,6 +520,37 @@ def _models_and_formats(svc):
     return [(c.kwargs["model"], c.kwargs.get("response_format")) for c in svc.client.chat.completions.create.call_args_list]
 
 
+@pytest.mark.parametrize("purpose,provider,model,disabled", [
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
+    ("evaluation", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", False),
+    ("cv_profile", "https://other.example/v1", "nvidia/nemotron-3-ultra-550b-a55b", False),
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "openai/gpt-oss-20b", False),
+    ("question", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("question_from_bank", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
+    ("question_candidate", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+])
+def test_cv_extraction_reserves_output_budget_without_changing_other_calls(monkeypatch, purpose, provider, model, disabled):
+    monkeypatch.setattr(llm_service_module.settings, "LLM_BASE_URL", provider)
+    svc = _service_with_mock_client()
+    svc.FREE_MODELS = [model]
+    svc.client.chat.completions.create.return_value = _fake_response('{"skills":["Python"]}')
+    run(svc.generate_json("Extract JSON", "synthetic CV", purpose=purpose))
+    extra = svc.client.chat.completions.create.call_args.kwargs.get("extra_body")
+    assert (extra == {"chat_template_kwargs": {"enable_thinking": False}}) == disabled
+
+
+def test_streaming_question_uses_visible_output_budget_on_nim(monkeypatch):
+    monkeypatch.setattr(llm_service_module.settings, "LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+    svc = _service_with_mock_client()
+    svc.FREE_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b"]
+    svc.client.chat.completions.create.return_value = _FakeStream(["Python sorusu?"])
+    assert run_stream(svc.stream_next_question("cevap", [], "Rol", "Python", 2, 5)) == "Python sorusu?"
+    assert svc.client.chat.completions.create.call_args.kwargs["extra_body"] == {
+        "chat_template_kwargs": {"enable_thinking": False},
+    }
+
+
 JSON_FREE, JSON_OK = next(iter(LLMService.JSON_MODE_UNSUPPORTED)), "test/json-destekli-model"
 
 

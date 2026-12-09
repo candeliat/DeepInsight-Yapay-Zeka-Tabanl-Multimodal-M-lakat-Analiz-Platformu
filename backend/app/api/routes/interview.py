@@ -668,11 +668,10 @@ async def transcribe_audio_endpoint(
     Kullanıcıdan gelen ses kaydını alır ve LLM servisi üzerinden metne çevirir.
     """
     try:
-        audio_bytes = await file.read()
-
         # Tek bir sözlü cevap için makul bir üst sınır — sınırsız boyutlu
         # dosya kabul edip Whisper'ı gereksiz yere meşgul etmeyi engeller.
         max_audio_bytes = 25 * 1024 * 1024  # 25 MB
+        audio_bytes = await file.read(max_audio_bytes + 1)
         if len(audio_bytes) > max_audio_bytes:
             raise HTTPException(status_code=413, detail="Ses dosyası çok büyük (maksimum 25MB).")
         if len(audio_bytes) == 0:

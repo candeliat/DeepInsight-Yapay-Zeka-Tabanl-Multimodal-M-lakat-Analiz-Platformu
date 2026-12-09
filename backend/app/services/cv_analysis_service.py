@@ -21,6 +21,7 @@ from app.services.prompts.cv_v1 import build_cv_profile_prompt, build_cv_user_me
 logger = logging.getLogger(__name__)
 
 MAX_LLM_CV_CHARS = 12_000
+PROFILE_UNAVAILABLE = "Profil çıkarma şu an yapılamadı; ATS skoru yine de hesaplandı. Yeniden analiz edebilirsiniz."
 
 
 def _str_list(v: Any, limit: int) -> List[str]:
@@ -152,7 +153,7 @@ async def analyze_cv(user_id: str, cv_id: str) -> Dict[str, Any]:
     profile_error: Optional[str] = None
     try:
         raw = await llm_service.generate_json(
-            build_cv_profile_prompt(), build_cv_user_message(_llm_safe_text(text)), purpose="cv_profile",
+            build_cv_profile_prompt(), build_cv_user_message(_llm_safe_text(text)), purpose="cv_profile", max_tokens=6000,
         )
         profile = CVProfile.model_validate(raw).model_dump()
         profile["email"] = ats["contact"]["email"]
@@ -162,7 +163,7 @@ async def analyze_cv(user_id: str, cv_id: str) -> Dict[str, Any]:
         if years is not None:
             profile["seniority"] = seniority_from_years(years)
     except Exception as e:
-        profile_error = "Profil çıkarma şu an yapılamadı; ATS skoru yine de hesaplandı."
+        profile_error = PROFILE_UNAVAILABLE
         logger.warning("[cv_analysis] Profil çıkarılamadı (cv_id=%s): %s", cv_id, str(e)[:160])
 
     suggestions = list(ats["suggestions"])
@@ -210,7 +211,7 @@ async def latest_analysis(user_id: str, cv_id: str) -> Optional[Dict[str, Any]]:
         "breakdown": row["ats_breakdown"],
         "suggestions": row["suggestions"],
         "profile": cv.get("profile"),
-        "profile_error": None,
+        "profile_error": None if cv.get("profile") else PROFILE_UNAVAILABLE,
         "created_at": row.get("created_at"),
     }
 

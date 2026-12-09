@@ -29,6 +29,13 @@ mobile/android/
 .env
 .env.local
 .env.*.local
+.env.*
+!.env.example
+!.env.*.example
+**/temp_uploads/
+.demo/
+.artifacts/
+dashboard/.next-demo/
 *.pem
 *.key
 *.jks
@@ -50,3 +57,9 @@ mobile/android/
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Kişisel / başvuru belgeleri (KOSGEB formları, taslaklar) — repo public
+artifacts/
+/Ek1*
+*.docx
+*.pdf

@@ -12,7 +12,7 @@ from app.services import assignment_service, notification_service, organization_
 
 from test_assignments import MEMBERS, NOW, _inv, as_user  # noqa: F401
 
-ASSIGNMENT = {"id": "a1", "org_id": "org-a", "title": "React ödevi", "role": "Frontend", "topic": "React",
+ASSIGNMENT = {"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "React ödevi", "role": "Frontend", "topic": "React",
               "due_at": "2026-10-11T09:00:00+00:00"}
 
 
@@ -24,7 +24,7 @@ class _RecordingDB:
         self.upserts = []
         self.updates = []
         self.filters = []
-        self.update_returns = update_returns if update_returns is not None else [{"id": "a1"}]
+        self.update_returns = update_returns if update_returns is not None else [{"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8"}]
 
     def table(self, name):
         db = self
@@ -68,9 +68,9 @@ def _mine(**overrides):
 
 def test_due_soon_within_24_hours():
     [n] = notification_service.due_reminders("s1", [_mine(due_at="2026-10-11T09:00:00+00:00")], NOW)
-    assert n["kind"] == "assignment_due_soon" and n["dedupe_key"] == "due_soon:a1"
+    assert n["kind"] == "assignment_due_soon" and n["dedupe_key"] == "due_soon:ddedc9cf-12ef-5390-b05c-666ead2549a8"
     assert "11.10.2026 12:00" in n["body"]  # Türkiye saati (UTC+3)
-    assert n["link"] == "/assignments" and n["org_id"] == "org-a"
+    assert n["link"] == "/assignments" and n["org_id"] == "381ad940-e7e0-579d-a966-5b8f307c3e71"
 
 
 def test_overdue_and_far_and_completed():
@@ -126,7 +126,7 @@ def test_remind_skips_completed_students(monkeypatch):
     monkeypatch.setattr(notification_service, "supabase", db)
     monkeypatch.setattr(assignment_service, "assignment_interviews", lambda ids: [_inv(1, "s1"), _inv(2, "s2", "ongoing")])
     monkeypatch.setattr(organization_service, "log_audit", AsyncMock(return_value=None))
-    result = asyncio.run(notification_service.remind_assignment("teacher", "org-a", ASSIGNMENT, MEMBERS, "Ege", now=NOW))
+    result = asyncio.run(notification_service.remind_assignment("teacher", "381ad940-e7e0-579d-a966-5b8f307c3e71", ASSIGNMENT, MEMBERS, "Ege", now=NOW))
     assert result["sent"] == 2
     assert {r["user_id"] for r in db.upserts[0][1]} == {"s2", "s3"}  # s1 tamamladı
     assert db.updates == [("assignments", {"last_reminded_at": NOW.isoformat()})]
@@ -138,7 +138,7 @@ def test_remind_within_cooldown_raises(monkeypatch):
     monkeypatch.setattr(notification_service, "supabase", db)
     last = (NOW - timedelta(hours=2)).isoformat()
     try:
-        asyncio.run(notification_service.remind_assignment("teacher", "org-a", {**ASSIGNMENT, "last_reminded_at": last}, MEMBERS, now=NOW))
+        asyncio.run(notification_service.remind_assignment("teacher", "381ad940-e7e0-579d-a966-5b8f307c3e71", {**ASSIGNMENT, "last_reminded_at": last}, MEMBERS, now=NOW))
         raise AssertionError("ReminderTooSoon bekleniyordu")
     except notification_service.ReminderTooSoon as e:
         assert e.next_at == NOW + timedelta(hours=10)
@@ -148,33 +148,33 @@ def test_remind_within_cooldown_raises(monkeypatch):
 # --- HTTP ---
 
 def test_candidate_cannot_remind(as_user):
-    assert as_user("s1").post("/api/v1/organizations/org-a/assignments/a1/remind").status_code == 403
+    assert as_user("s1").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/ddedc9cf-12ef-5390-b05c-666ead2549a8/remind").status_code == 403
 
 
 def test_instructor_remind_and_cooldown_http(as_user, monkeypatch):
     monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value=ASSIGNMENT))
     remind = AsyncMock(return_value={"sent": 3, "last_reminded_at": NOW.isoformat(), "next_available_at": NOW.isoformat()})
     monkeypatch.setattr(notification_service, "remind_assignment", remind)
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments/a1/remind")
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/ddedc9cf-12ef-5390-b05c-666ead2549a8/remind")
     assert resp.status_code == 200 and resp.json()["sent"] == 3
 
     remind.side_effect = notification_service.ReminderTooSoon(datetime(2026, 10, 10, 20, 0, tzinfo=timezone.utc))
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments/a1/remind")
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/ddedc9cf-12ef-5390-b05c-666ead2549a8/remind")
     assert resp.status_code == 429 and "10.10.2026 23:00" in resp.json()["detail"]
 
 
 def test_remind_other_org_assignment_404(as_user, monkeypatch):
     monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value=None))
-    assert as_user("teacher").post("/api/v1/organizations/org-a/assignments/x/remind").status_code == 404
+    assert as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/x/remind").status_code == 404
 
 
 def test_create_assignment_sends_new_notifications_best_effort(as_user, monkeypatch):
-    created = {"id": "a1", "org_id": "org-a", "title": "React ödevi", "role": "Frontend", "topic": "React"}
+    created = {"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "React ödevi", "role": "Frontend", "topic": "React"}
     monkeypatch.setattr(assignment_service, "create_assignment", AsyncMock(return_value=created))
     notify = AsyncMock(side_effect=RuntimeError("db down"))
     monkeypatch.setattr(notification_service, "notify_assignment_created", notify)
     body = {"title": "React ödevi", "role": "Frontend", "topic": "React"}
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments", json=body)
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments", json=body)
     assert resp.status_code == 200  # bildirim hatası ödev oluşturmayı bozmaz
     notify.assert_awaited_once()
 
@@ -215,5 +215,5 @@ def test_missing_table_returns_503_not_500(as_user, monkeypatch):
 def test_remind_db_error_returns_503(as_user, monkeypatch):
     monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value=ASSIGNMENT))
     monkeypatch.setattr(notification_service, "remind_assignment", AsyncMock(side_effect=Exception("42703 kolon yok")))
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments/a1/remind")
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/ddedc9cf-12ef-5390-b05c-666ead2549a8/remind")
     assert resp.status_code == 503 and "gönderilemiyor" in resp.json()["detail"]

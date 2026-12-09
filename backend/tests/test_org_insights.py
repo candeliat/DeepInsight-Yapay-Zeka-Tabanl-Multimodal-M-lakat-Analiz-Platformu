@@ -22,7 +22,7 @@ from app.services import org_insights_service as insights
 from app.services import organization_service, progress_service
 
 NOW = datetime(2026, 10, 10, 12, 0, tzinfo=timezone.utc)
-ORG = {"id": "org-a", "name": "Ege Kariyer", "monthly_interview_quota": 100}
+ORG = {"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege Kariyer", "monthly_interview_quota": 100}
 
 
 def _inv(i, user, avg, day="2026-10-05"):
@@ -34,14 +34,14 @@ def _members(*specs):
     return [{"user_id": u, "role": r, "share_progress": s, "created_at": "2026-09-01"} for u, r, s in specs]
 
 
-MEMBERS = _members(("teacher", "instructor", False), ("s1", "candidate", True), ("s2", "candidate", False), ("s3", "candidate", False))
+MEMBERS = _members(("teacher", "instructor", False), ("b77ad8c1-d898-5cce-93fe-1c87976017a1", "candidate", True), ("a1b242c7-af8a-5f45-9134-1a17c8c778d0", "candidate", False), ("s3", "candidate", False))
 
 
 # --- toplu istatistik eşiği ---
 
 def test_staff_interviews_do_not_count_toward_cohort():
     # 2 öğrenci + eğitmen: eğitmen kendi skorunu bildiği için eşiği dolduramaz (canlı raporda bulundu).
-    data = {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 40), _inv(3, "teacher", 60)], "analytics": {}}
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 40), _inv(3, "teacher", 60)], "analytics": {}}
     o = insights.build_overview(ORG, MEMBERS, data, now=NOW)
     assert o["contributors"] == 2 and o["completed_count"] == 2 and o["aggregates_available"] is False
     assert o["active_students_30d"] == 2
@@ -49,7 +49,7 @@ def test_staff_interviews_do_not_count_toward_cohort():
 
 
 def test_aggregates_hidden_below_min_cohort():
-    data = {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 40)], "analytics": {}}
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 40)], "analytics": {}}
     o = insights.build_overview(ORG, MEMBERS, data, now=NOW)
     assert o["contributors"] == 2 and o["aggregates_available"] is False
     assert o["metric_means"] == {} and o["weekly"] == [] and o["topics"] == []
@@ -57,7 +57,7 @@ def test_aggregates_hidden_below_min_cohort():
 
 
 def test_aggregates_shown_with_enough_students():
-    data = {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 60), _inv(3, "s3", 70)], "analytics": {}}
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 60), _inv(3, "s3", 70)], "analytics": {}}
     o = insights.build_overview(ORG, MEMBERS, data, now=NOW)
     assert o["aggregates_available"] is True
     assert o["metric_means"]["average"] == 70
@@ -65,8 +65,8 @@ def test_aggregates_shown_with_enough_students():
 
 
 def test_weekly_average_hidden_for_small_weeks():
-    data = {"interviews": [_inv(1, "s1", 80, "2026-09-21"), _inv(2, "s2", 60, "2026-10-05"),
-                           _inv(3, "s3", 70, "2026-10-06"), _inv(4, "s1", 90, "2026-10-07")], "analytics": {}}
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80, "2026-09-21"), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 60, "2026-10-05"),
+                           _inv(3, "s3", 70, "2026-10-06"), _inv(4, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 90, "2026-10-07")], "analytics": {}}
     weeks = {w["week"]: w for w in insights.build_overview(ORG, MEMBERS, data, now=NOW)["weekly"]}
     assert weeks["2026-W39"]["average"] is None and weeks["2026-W39"]["count"] == 1  # tek öğrenci -> ortalama gizli
     assert weeks["2026-W41"]["average"] == 73.3                                      # 3 öğrenci -> görünür
@@ -75,35 +75,35 @@ def test_weekly_average_hidden_for_small_weeks():
 # --- üye satırları ---
 
 def test_member_score_only_with_consent():
-    data = {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 40), _inv(3, "s2", 50)], "analytics": {}}
-    rows = {r["user_id"]: r for r in insights.build_member_rows(MEMBERS, data, {"s1": {"email": "s1@x.com", "name": "Bir"}})}
-    assert rows["s1"]["average"] == 80 and rows["s1"]["email"] == "s1@x.com"
-    assert rows["s2"]["average"] is None and rows["s2"]["interview_count"] == 2  # katılım görünür, skor gizli
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 40), _inv(3, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 50)], "analytics": {}}
+    rows = {r["user_id"]: r for r in insights.build_member_rows(MEMBERS, data, {"b77ad8c1-d898-5cce-93fe-1c87976017a1": {"email": "s1@x.com", "name": "Bir"}})}
+    assert rows["b77ad8c1-d898-5cce-93fe-1c87976017a1"]["average"] == 80 and rows["b77ad8c1-d898-5cce-93fe-1c87976017a1"]["email"] == "s1@x.com"
+    assert rows["a1b242c7-af8a-5f45-9134-1a17c8c778d0"]["average"] is None and rows["a1b242c7-af8a-5f45-9134-1a17c8c778d0"]["interview_count"] == 2  # katılım görünür, skor gizli
     assert [r["role"] for r in insights.build_member_rows(MEMBERS, data, {})][0] == "instructor"
 
 
 def test_member_progress_requires_consent_and_membership():
-    data = {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 40)], "analytics": {}}
+    data = {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 40)], "analytics": {}}
     with pytest.raises(PermissionError):
-        insights.member_progress(MEMBERS, "s2", data)
+        insights.member_progress(MEMBERS, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", data)
     with pytest.raises(ValueError):
         insights.member_progress(MEMBERS, "stranger", data)
-    p = insights.member_progress(MEMBERS, "s1", data)
+    p = insights.member_progress(MEMBERS, "b77ad8c1-d898-5cce-93fe-1c87976017a1", data)
     assert p["completed_count"] == 1 and [t["id"] for t in p["timeline"]] == ["i1"]  # başkasının mülakatı yok
 
 
 def test_fetch_org_data_counts_only_org_context(monkeypatch):
     calls = []
     monkeypatch.setattr(progress_service, "_fetch_completed", lambda filters: calls.append(filters) or {"interviews": [], "analytics": {}})
-    progress_service.fetch_org_data("org-a")
-    assert calls == [{"org_id": "org-a"}]
+    progress_service.fetch_org_data("381ad940-e7e0-579d-a966-5b8f307c3e71")
+    assert calls == [{"org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71"}]
 
 
 # --- HTTP ---
 
 @pytest.fixture
 def as_user(monkeypatch):
-    memberships = {("org-a", "teacher"): "instructor", ("org-a", "s1"): "candidate", ("org-a", "s2"): "candidate"}
+    memberships = {("381ad940-e7e0-579d-a966-5b8f307c3e71", "teacher"): "instructor", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "b77ad8c1-d898-5cce-93fe-1c87976017a1"): "candidate", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "a1b242c7-af8a-5f45-9134-1a17c8c778d0"): "candidate"}
 
     async def _get_membership(org_id, user_id):
         role = memberships.get((org_id, user_id))
@@ -114,7 +114,7 @@ def as_user(monkeypatch):
     monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value=ORG))
     monkeypatch.setattr(organization_service, "log_audit", AsyncMock(return_value=None))
     monkeypatch.setattr(progress_service, "fetch_org_data",
-                        lambda org_id: {"interviews": [_inv(1, "s1", 80), _inv(2, "s2", 40)], "analytics": {}})
+                        lambda org_id: {"interviews": [_inv(1, "b77ad8c1-d898-5cce-93fe-1c87976017a1", 80), _inv(2, "a1b242c7-af8a-5f45-9134-1a17c8c778d0", 40)], "analytics": {}})
     monkeypatch.setattr(insights, "get_identities", AsyncMock(side_effect=lambda ids: {uid: {"email": f"{uid}@x.com", "name": None} for uid in ids}))
 
     def _login(user_id):
@@ -128,20 +128,20 @@ def as_user(monkeypatch):
 
 
 def test_candidate_cannot_see_overview_or_members(as_user):
-    client = as_user("s1")
-    assert client.get("/api/v1/organizations/org-a/overview").status_code == 403
-    assert client.get("/api/v1/organizations/org-a/members").status_code == 403
+    client = as_user("b77ad8c1-d898-5cce-93fe-1c87976017a1")
+    assert client.get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/overview").status_code == 403
+    assert client.get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/members").status_code == 403
 
 
 def test_instructor_member_list_hides_unshared_scores(as_user):
-    rows = {r["user_id"]: r for r in as_user("teacher").get("/api/v1/organizations/org-a/members").json()}
-    assert rows["s1"]["average"] == 80 and rows["s2"]["average"] is None
+    rows = {r["user_id"]: r for r in as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/members").json()}
+    assert rows["b77ad8c1-d898-5cce-93fe-1c87976017a1"]["average"] == 80 and rows["a1b242c7-af8a-5f45-9134-1a17c8c778d0"]["average"] is None
 
 
 def test_instructor_cannot_open_unshared_student_progress(as_user):
     client = as_user("teacher")
-    assert client.get("/api/v1/organizations/org-a/members/s2/progress").status_code == 403
-    resp = client.get("/api/v1/organizations/org-a/members/s1/progress")
+    assert client.get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/members/a1b242c7-af8a-5f45-9134-1a17c8c778d0/progress").status_code == 403
+    resp = client.get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/members/b77ad8c1-d898-5cce-93fe-1c87976017a1/progress")
     assert resp.status_code == 200 and resp.json()["completed_count"] == 1
     organization_service.log_audit.assert_awaited()  # görüntüleme denetim kaydına yazıldı
 
@@ -149,14 +149,14 @@ def test_instructor_cannot_open_unshared_student_progress(as_user):
 def test_sharing_toggle_applies_to_caller_only(as_user, monkeypatch):
     setter = AsyncMock(return_value=True)
     monkeypatch.setattr(organization_service, "set_share_progress", setter)
-    resp = as_user("s2").put("/api/v1/organizations/org-a/me/sharing", json={"share_progress": True})
+    resp = as_user("a1b242c7-af8a-5f45-9134-1a17c8c778d0").put("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/me/sharing", json={"share_progress": True})
     assert resp.status_code == 200
-    setter.assert_awaited_once_with("org-a", "s2", True)
+    setter.assert_awaited_once_with("381ad940-e7e0-579d-a966-5b8f307c3e71", "a1b242c7-af8a-5f45-9134-1a17c8c778d0", True)
 
 
 def test_non_member_cannot_toggle_sharing(as_user):
-    assert as_user("stranger").put("/api/v1/organizations/org-a/me/sharing", json={"share_progress": True}).status_code == 403
+    assert as_user("stranger").put("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/me/sharing", json={"share_progress": True}).status_code == 403
 
 
 def test_only_org_admin_updates_settings(as_user):
-    assert as_user("teacher").patch("/api/v1/organizations/org-a", json={"monthly_interview_quota": 50}).status_code == 403
+    assert as_user("teacher").patch("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71", json={"monthly_interview_quota": 50}).status_code == 403

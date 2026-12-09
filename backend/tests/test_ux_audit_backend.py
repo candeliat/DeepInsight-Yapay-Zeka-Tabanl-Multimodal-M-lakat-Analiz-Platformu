@@ -63,29 +63,29 @@ def test_unknown_consent_type_is_404(client):
 # --- yarıda kalan mülakat ---
 
 def _interview(status):
-    return {"id": "inv-1", "user_id": "user-1", "status": status, "role": "FE", "topic": "React"}
+    return {"id": "6d831299-c345-5199-9ead-72bd90cd21ef", "user_id": "user-1", "status": status, "role": "FE", "topic": "React"}
 
 
 def test_can_delete_own_ongoing_interview(client, monkeypatch):
     monkeypatch.setattr(interview_route, "get_interview", AsyncMock(return_value=_interview("ongoing")))
     delete = AsyncMock()
     monkeypatch.setattr(interview_route, "delete_ongoing_interview", delete)
-    assert client.delete("/api/v1/interview/inv-1").status_code == 200
-    delete.assert_awaited_once_with("inv-1")
+    assert client.delete("/api/v1/interview/6d831299-c345-5199-9ead-72bd90cd21ef").status_code == 200
+    delete.assert_awaited_once_with("6d831299-c345-5199-9ead-72bd90cd21ef")
 
 
 def test_cannot_delete_completed_interview(client, monkeypatch):
     monkeypatch.setattr(interview_route, "get_interview", AsyncMock(return_value=_interview("completed")))
     delete = AsyncMock()
     monkeypatch.setattr(interview_route, "delete_ongoing_interview", delete)
-    assert client.delete("/api/v1/interview/inv-1").status_code == 409
+    assert client.delete("/api/v1/interview/6d831299-c345-5199-9ead-72bd90cd21ef").status_code == 409
     delete.assert_not_awaited()
 
 
 def test_cannot_delete_someone_elses_interview(client, monkeypatch):
     other = {**_interview("ongoing"), "user_id": "someone-else"}
     monkeypatch.setattr(interview_route, "get_interview", AsyncMock(return_value=other))
-    assert client.delete("/api/v1/interview/inv-1").status_code == 404
+    assert client.delete("/api/v1/interview/6d831299-c345-5199-9ead-72bd90cd21ef").status_code == 404
 
 
 # --- kayıt ve şifre ---

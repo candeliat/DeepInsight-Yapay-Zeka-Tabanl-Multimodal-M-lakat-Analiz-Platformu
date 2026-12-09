@@ -20,11 +20,12 @@ logging.basicConfig(
 
 from contextlib import asynccontextmanager  # noqa: E402
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.deployment import deployment_policy  # noqa: E402
+from app.api.dependencies.path_ids import validate_path_ids  # noqa: E402
 from app.api.routes import interview, auth, users, analytics, question_bank_admin, organizations, cv, jobs, progress, assignments, notifications, pilot, account, admin, feedback  # noqa: E402
 
 @asynccontextmanager
@@ -45,6 +46,7 @@ app = FastAPI(
     redoc_url="/redoc" if docs_enabled else None,
     openapi_url="/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
+    dependencies=[Depends(validate_path_ids)],
     title="DeepInsight Backend API",
     description="Centralized Python Backend for DeepInsight built with FastAPI",
     version="1.0.0"

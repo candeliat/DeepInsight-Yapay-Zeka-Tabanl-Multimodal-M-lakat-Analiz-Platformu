@@ -9,6 +9,7 @@ root = Path(__file__).resolve().parent.parent
 local = load_local_hf_settings()
 api = HfApi(token=local["HF_TOKEN"])
 secrets = [local["HF_TOKEN"], *dotenv_values(root / "backend/.env").values(),
+           *dotenv_values(root / "backend/.env.prod.local").values(),
            *dotenv_values(root / "backend/.env.testaccount.local").values()]
 selected = []
 for line in api.fetch_space_logs(local.get("HF_SPACE_ID", "candeliat/deneme"), follow=False):

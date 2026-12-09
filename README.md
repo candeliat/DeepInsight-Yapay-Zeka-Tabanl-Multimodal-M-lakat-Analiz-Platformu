@@ -112,8 +112,13 @@ Canlı durum ve kullanım: **Admin paneli → Yapay zekâ envanteri / kullanım�
 anahtarı (varsayılan: NVIDIA build.nvidia.com). FFmpeg'in ayrıca kurulması gerekmez:
 `imageio-ffmpeg` paketiyle gelir (PATH'te bir `ffmpeg` varsa o kullanılır).
 
-1. **Veritabanı:** `backend/sql/000…025` dosyalarını sırayla Supabase SQL Editor'de (ya da
+1. **Veritabanı:** `backend/sql/000…026` dosyalarını sırayla Supabase SQL Editor'de (ya da
    `python scripts/run_sql.py <dosya>` ile) çalıştırın.
+
+   **Ortamlar:** geliştirme ve testler ayrı bir Supabase projesine (`deepinsight-test`) bağlanır;
+   canlı demo kendi projesini kullanır. Yerel `backend/.env` test projesini gösterir. Canlı
+   ayarlar git dışındaki `backend/.env.prod.local` dosyasındadır ve yalnızca yayın betiği
+   (`scripts/upload_hf_space.py`) onu okur. Test projesinde gerçek kullanıcı verisi kullanılmaz.
 2. **Backend:**
    ```bash
    cd backend

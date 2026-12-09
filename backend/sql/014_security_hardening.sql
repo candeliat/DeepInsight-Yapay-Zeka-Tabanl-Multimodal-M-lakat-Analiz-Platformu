@@ -12,4 +12,11 @@
 
 drop policy if exists "Allow all for now" on public.interviews;
 
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+-- Fonksiyon yalnızca canlı projede vardı (panelden eklenmiş); sıfırdan kurulan
+-- bir veritabanında yoksa bu adım atlanır.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;

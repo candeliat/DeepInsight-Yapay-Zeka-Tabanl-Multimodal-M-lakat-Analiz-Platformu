@@ -19,6 +19,7 @@ scipy==1.18.1  # pilot raporu: eşleştirilmiş t-testi / Wilcoxon
 # --- CV metni ---
 pymupdf==1.28.2
 python-docx==1.2.0
+gradio_client==2.7.2  # optional HF analysis backend; imported only when enabled
 
 # --- Ağır ML paketleri (video/ses analizi, OCR, yerel embedding) ---
 # Kodda yalnızca kullanıldıkları anda import edilir; CI bunları kurmaz

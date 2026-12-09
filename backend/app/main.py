@@ -22,6 +22,9 @@ from contextlib import asynccontextmanager  # noqa: E402
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import JSONResponse  # noqa: E402
+from app.core.config import settings  # noqa: E402
+from app.core.deployment import deployment_policy  # noqa: E402
 from app.api.routes import interview, auth, users, analytics, question_bank_admin, organizations, cv, jobs, progress, assignments, notifications, pilot, account, admin, feedback  # noqa: E402
 
 @asynccontextmanager
@@ -33,29 +36,40 @@ async def lifespan(_app):
     yield
 
 
+allowed_origins, docs_enabled = deployment_policy(
+    settings.APP_ENV, settings.CORS_ORIGINS, settings.PASSWORD_RESET_REDIRECT,
+)
+
 app = FastAPI(
+    docs_url="/docs" if docs_enabled else None,
+    redoc_url="/redoc" if docs_enabled else None,
+    openapi_url="/openapi.json" if docs_enabled else None,
     lifespan=lifespan,
     title="DeepInsight Backend API",
     description="Centralized Python Backend for DeepInsight built with FastAPI",
     version="1.0.0"
 )
 
-# CORS Configuration
-# Allowing all origins requests as requested to support localhost:3000 (web) & expo (mobile)
+# Native mobile clients do not require CORS; web origins must be explicit.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost",
-        "*" # Mobile için wildcard kalabilir ama web için explicit lazım
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=False, # True iken wildcard kullanılamaz
     allow_methods=["*"],  # Allows all HTTP methods
     allow_headers=["*"],  # Allows all headers
     # İstek sınırı aşılınca istemci ne kadar bekleyeceğini okuyabilsin (bkz. rate_limit).
     expose_headers=["Retry-After"],
 )
+
+
+@app.middleware("http")
+async def enforce_api_origin(request, call_next):
+    # Some hosting proxies answer preflight requests and rewrite CORS headers.
+    # Enforce the configured browser origins on the actual API request as well.
+    origin = request.headers.get("origin")
+    if request.url.path.startswith("/api/v1/") and origin and origin not in allowed_origins:
+        return JSONResponse(status_code=403, content={"detail": "Browser origin is not allowed."})
+    return await call_next(request)
 
 # Include the interview router
 app.include_router(interview.router, prefix="/api/v1/interview", tags=["Interview"])

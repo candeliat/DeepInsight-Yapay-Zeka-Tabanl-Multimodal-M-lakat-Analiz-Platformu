@@ -105,6 +105,9 @@ async def start_analysis(
         # Dosyayı chunk'lar halinde yaz (bellek dostu)
         total_bytes = 0
         max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
+        if settings.ANALYSIS_BACKEND == "huggingface":
+            from app.services.hf_analysis_service import MAX_UPLOAD_BYTES
+            max_bytes = min(max_bytes, MAX_UPLOAD_BYTES)
 
         with open(temp_path, "wb") as f:
             while True:
@@ -116,7 +119,7 @@ async def start_analysis(
                     os.remove(temp_path)
                     raise HTTPException(
                         status_code=413,
-                        detail=f"Dosya boyutu çok büyük. Maksimum: {MAX_FILE_SIZE_MB} MB",
+                        detail=f"Dosya boyutu çok büyük. Maksimum: {max_bytes // (1024 * 1024)} MiB",
                     )
                 f.write(chunk)
 

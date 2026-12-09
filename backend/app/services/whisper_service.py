@@ -46,7 +46,7 @@ def load_audio(path: str) -> np.ndarray:
     return np.frombuffer(out, np.int16).flatten().astype(np.float32) / 32768.0
 
 
-def get_whisper_model():
+def get_whisper_model(device: str | None = None):
     """
     Whisper modelini process içinde tek seferlik yükler ve döner.
     Thread-safe: BackgroundTasks (thread pool) ve event loop'tan eşzamanlı
@@ -59,6 +59,7 @@ def get_whisper_model():
                 import whisper
                 from app.core.config import settings
                 logger.info("Whisper '%s' modeli yükleniyor (paylaşılan singleton)...", settings.WHISPER_MODEL)
-                _model = whisper.load_model(settings.WHISPER_MODEL)
+                options = {"device": device} if device is not None else {}
+                _model = whisper.load_model(settings.WHISPER_MODEL, **options)
                 logger.info("Whisper modeli yüklendi.")
     return _model

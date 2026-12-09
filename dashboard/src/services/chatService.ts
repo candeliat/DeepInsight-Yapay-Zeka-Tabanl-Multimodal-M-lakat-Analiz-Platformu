@@ -153,8 +153,10 @@ export const chatService = {
     if (!resp.ok || !resp.body) {
       let detail = `API hatası: HTTP ${resp.status}`;
       try {
-        const errJson = await resp.json();
-        detail = errJson.detail ?? detail;
+        const errJson: unknown = await resp.json();
+        if (errJson && typeof errJson === "object" && "detail" in errJson && typeof errJson.detail === "string") {
+          detail = errJson.detail;
+        }
       } catch {
         // gövde JSON değilse varsayılan mesajı kullan
       }

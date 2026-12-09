@@ -16,6 +16,19 @@ import numpy as np
 from app.services import analytics, whisper_service
 
 
+def test_whisper_can_be_loaded_on_cpu_before_zerogpu_placement(monkeypatch):
+    calls = []
+    model = object()
+    def load_model(name, **kwargs):
+        calls.append(kwargs)
+        return model
+    monkeypatch.setattr(whisper_service, "_model", None)
+    monkeypatch.setitem(sys.modules, "whisper", SimpleNamespace(load_model=load_model))
+    assert whisper_service.get_whisper_model(device="cpu") is model
+    assert whisper_service.get_whisper_model() is model
+    assert calls == [{"device": "cpu"}]
+
+
 def test_emotion_analysis_uses_detector_that_needs_no_haarcascade(monkeypatch):
     calls = []
 

@@ -22,6 +22,7 @@ sonraki her çağrı aynı process-wide instance'ı paylaşır.
 """
 
 import logging
+import os
 import threading
 from typing import Optional
 
@@ -46,7 +47,8 @@ def get_local_embedding_model():
             if _model is None:
                 from sentence_transformers import SentenceTransformer
                 logger.info("Yerel embedding modeli '%s' yükleniyor (paylaşılan singleton)...", _MODEL_NAME)
-                _model = SentenceTransformer(_MODEL_NAME)
+                options = {"device": os.environ["EMBEDDING_DEVICE"]} if os.getenv("EMBEDDING_DEVICE") else {}
+                _model = SentenceTransformer(_MODEL_NAME, **options)
                 logger.info("Yerel embedding modeli yüklendi.")
     return _model
 

@@ -66,9 +66,9 @@ class _FakeDB:
                 if self.op == "insert":
                     if not db.insert_ok:
                         raise RuntimeError("db")
-                    return MagicMock(data=[{**self.record, "id": "fb-1", "status": "new"}])
+                    return MagicMock(data=[{**self.record, "id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "status": "new"}])
                 if self.op == "update":
-                    return MagicMock(data=[{"id": "fb-1", "status": db.updates[-1].get("status", "new"), "admin_note": db.updates[-1].get("admin_note")}])
+                    return MagicMock(data=[{"id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "status": db.updates[-1].get("status", "new"), "admin_note": db.updates[-1].get("admin_note")}])
                 if name == "profiles":
                     return MagicMock(data=[{"id": "u1", "email": "ece@example.com", "first_name": "Ece", "last_name": "Deneme"}])
                 return MagicMock(data=db.rows)
@@ -97,7 +97,7 @@ def test_create_with_screenshot_uploads_under_user_folder(db):
     assert path.startswith("u1/") and path.endswith(".png") and opts == {"content-type": "image/png"}
     rec = db.inserted[0]
     assert rec["title"] == "Buton çalışmıyor" and rec["screenshot_path"] == path and rec["platform"] == "web"
-    assert out["id"] == "fb-1"
+    assert out["id"] == "176d73ad-9ad0-5e23-a62e-d59a2f81439d"
 
 
 def test_rejects_non_image_and_oversized_screenshot(db):
@@ -125,7 +125,7 @@ def test_unknown_platform_is_dropped(db):
 # --- admin listesi ve güncelleme ---
 
 def test_admin_list_adds_sender_and_signed_url(monkeypatch):
-    rows = [{"id": "fb-1", "user_id": "u1", "kind": "bug", "title": "X", "screenshot_path": "u1/a.png", "status": "new"},
+    rows = [{"id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "user_id": "u1", "kind": "bug", "title": "X", "screenshot_path": "u1/a.png", "status": "new"},
             {"id": "fb-2", "user_id": None, "kind": "feature", "title": "Y", "screenshot_path": None, "status": "new"}]
     fake = _FakeDB(rows=rows)
     monkeypatch.setattr(fb, "supabase", fake)
@@ -139,11 +139,11 @@ def test_admin_list_adds_sender_and_signed_url(monkeypatch):
 def test_update_validates_status_and_audits(db, monkeypatch):
     audit = AsyncMock(return_value=None)
     monkeypatch.setattr(organization_service, "log_audit", audit)
-    out = asyncio.run(fb.update("admin1", "fb-1", "resolved", "Düzeltildi #26"))
+    out = asyncio.run(fb.update("admin1", "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "resolved", "Düzeltildi #26"))
     assert out["status"] == "resolved" and db.updates[0]["admin_note"] == "Düzeltildi #26"
     assert audit.await_args.args[2] == "feedback.update"
     with pytest.raises(ValueError):
-        asyncio.run(fb.update("admin1", "fb-1", "bitti", None))
+        asyncio.run(fb.update("admin1", "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "bitti", None))
 
 
 def test_delete_for_user_removes_screenshots(monkeypatch):
@@ -168,12 +168,12 @@ def as_role():
 
 
 def test_send_feedback_multipart(as_role, monkeypatch):
-    create = AsyncMock(return_value={"id": "fb-1", "status": "new"})
+    create = AsyncMock(return_value={"id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "status": "new"})
     monkeypatch.setattr(fb, "create_feedback", create)
     resp = as_role().post("/api/v1/feedback", data={"kind": "bug", "title": "Buton", "description": "Tıklayınca olmuyor",
                                                     "page": "/jobs", "platform": "web"},
                           files={"screenshot": ("ss.png", PNG, "image/png")})
-    assert resp.status_code == 200 and resp.json() == {"id": "fb-1", "status": "new"}
+    assert resp.status_code == 200 and resp.json() == {"id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "status": "new"}
     args = create.await_args.args
     assert args[0] == "u1" and args[1] == "bug" and args[4] == "/jobs" and args[7] == PNG
 
@@ -191,7 +191,7 @@ def test_send_feedback_validation(as_role, monkeypatch):
 def test_admin_endpoints_require_admin(as_role, monkeypatch):
     monkeypatch.setattr(fb, "list_all", AsyncMock(return_value=[]))
     assert as_role().get("/api/v1/admin/feedback").status_code == 403
-    assert as_role().patch("/api/v1/admin/feedback/fb-1", json={"status": "resolved"}).status_code == 403
+    assert as_role().patch("/api/v1/admin/feedback/176d73ad-9ad0-5e23-a62e-d59a2f81439d", json={"status": "resolved"}).status_code == 403
     assert as_role("admin").get("/api/v1/admin/feedback?kind=bug&status=new").status_code == 200
     assert fb.list_all.await_args.args == ("bug", "new")
 
@@ -200,9 +200,9 @@ def test_admin_update_404_and_invalid_status(as_role, monkeypatch):
     monkeypatch.setattr(fb, "update", AsyncMock(return_value=None))
     c = as_role("admin")
     assert c.patch("/api/v1/admin/feedback/yok", json={"status": "resolved"}).status_code == 404
-    assert c.patch("/api/v1/admin/feedback/fb-1", json={"status": "bitti"}).status_code == 422
+    assert c.patch("/api/v1/admin/feedback/176d73ad-9ad0-5e23-a62e-d59a2f81439d", json={"status": "bitti"}).status_code == 422
 
 
 def test_my_feedback(as_role, monkeypatch):
-    monkeypatch.setattr(fb, "list_mine", AsyncMock(return_value=[{"id": "fb-1", "status": "planned"}]))
+    monkeypatch.setattr(fb, "list_mine", AsyncMock(return_value=[{"id": "176d73ad-9ad0-5e23-a62e-d59a2f81439d", "status": "planned"}]))
     assert as_role().get("/api/v1/feedback/me").json()[0]["status"] == "planned"

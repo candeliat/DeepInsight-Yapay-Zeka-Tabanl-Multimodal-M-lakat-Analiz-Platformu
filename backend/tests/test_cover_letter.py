@@ -62,7 +62,7 @@ def test_cv_facts_exclude_name_and_contact_and_brackets():
 
 def test_prompt_gets_matched_and_missing_skills(monkeypatch):
     gen = _mocks(monkeypatch)
-    asyncio.run(cl.generate("user-a", "job-1", "cv-1", note="Bilet projemi vurgula"))
+    asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1", note="Bilet projemi vurgula"))
     user_msg = gen.await_args.args[1]
     assert "<eksik_beceriler>Docker, GraphQL, AWS</eksik_beceriler>" in user_msg
     assert "React" in user_msg.split("<eslesen_beceriler>")[1].split("</eslesen_beceriler>")[0]
@@ -75,7 +75,7 @@ def test_prompt_gets_matched_and_missing_skills(monkeypatch):
 
 def test_letter_assembled_with_greeting_closing_and_name(monkeypatch):
     _mocks(monkeypatch)
-    out = asyncio.run(cl.generate("user-a", "job-1", "cv-1"))
+    out = asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1"))
     assert out["body"].startswith("Sayın İşe Alım Ekibi,\n\nLumen Yazılım'daki")
     assert out["body"].endswith("Saygılarımla,\nEce Deneme")
     assert out["subject"] == "Frontend Developer başvurusu" and out["word_count"] > 20
@@ -85,7 +85,7 @@ def test_letter_assembled_with_greeting_closing_and_name(monkeypatch):
 
 def test_english_letter_and_name_placeholder(monkeypatch):
     _mocks(monkeypatch, profile={**PROFILE, "full_name": None})
-    out = asyncio.run(cl.generate("user-a", "job-1", "cv-1", language="en", tone="samimi"))
+    out = asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1", language="en", tone="samimi"))
     assert out["body"].startswith("Dear Hiring Team,") and out["body"].endswith("Kind regards,\n[Your Name]")
     assert "İNGİLİZCE" in llm_service.generate_json.await_args.args[0]
 
@@ -93,20 +93,20 @@ def test_english_letter_and_name_placeholder(monkeypatch):
 def test_contact_info_in_model_output_is_masked(monkeypatch):
     llm = {**LLM_OK, "paragraphs": LLM_OK["paragraphs"] + ["Bana ece@example.com adresinden ulaşabilirsiniz."]}
     _mocks(monkeypatch, llm=llm)
-    assert "ece@example.com" not in asyncio.run(cl.generate("user-a", "job-1", "cv-1"))["body"]
+    assert "ece@example.com" not in asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1"))["body"]
 
 
 def test_too_short_output_is_an_error(monkeypatch):
     _mocks(monkeypatch, llm={"paragraphs": ["Tek paragraf."]})
     with pytest.raises(RuntimeError):
-        asyncio.run(cl.generate("user-a", "job-1", "cv-1"))
+        asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1"))
 
 
 # --- dürüstlük denetimi ---
 
 def test_supported_numbers_and_matched_skills_give_no_warning(monkeypatch):
     _mocks(monkeypatch)
-    assert asyncio.run(cl.generate("user-a", "job-1", "cv-1"))["warnings"] == []
+    assert asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1"))["warnings"] == []
 
 
 def test_invented_number_and_missing_skill_are_flagged():
@@ -168,21 +168,21 @@ def test_requires_owned_job_and_analyzed_cv(monkeypatch):
     monkeypatch.setattr(job_service, "get_job", AsyncMock(return_value=_job(REQS)))
     monkeypatch.setattr(cv_service, "get_cv", AsyncMock(return_value={"id": "cv-1", "profile": None}))
     with pytest.raises(PermissionError):
-        asyncio.run(cl.generate("user-a", "job-1", "cv-1"))
+        asyncio.run(cl.generate("user-a", "7c991125-2ca3-574e-8fa2-b9313e38e53a", "cv-1"))
 
 
 def test_http_ok_and_errors(api, monkeypatch):
     _mocks(monkeypatch)
-    resp = api.post("/api/v1/jobs/job-1/cover-letter", json={"cv_id": "cv-1", "tone": "samimi"})
+    resp = api.post("/api/v1/jobs/7c991125-2ca3-574e-8fa2-b9313e38e53a/cover-letter", json={"cv_id": "cv-1", "tone": "samimi"})
     assert resp.status_code == 200 and resp.json()["tone"] == "samimi"
 
-    assert api.post("/api/v1/jobs/job-1/cover-letter", json={"cv_id": "cv-1", "language": "de"}).status_code == 422
-    assert api.post("/api/v1/jobs/job-1/cover-letter", json={"cv_id": "cv-1", "note": "x" * 501}).status_code == 422
+    assert api.post("/api/v1/jobs/7c991125-2ca3-574e-8fa2-b9313e38e53a/cover-letter", json={"cv_id": "cv-1", "language": "de"}).status_code == 422
+    assert api.post("/api/v1/jobs/7c991125-2ca3-574e-8fa2-b9313e38e53a/cover-letter", json={"cv_id": "cv-1", "note": "x" * 501}).status_code == 422
 
     monkeypatch.setattr(job_service, "get_job", AsyncMock(return_value=None))
-    assert api.post("/api/v1/jobs/job-x/cover-letter", json={"cv_id": "cv-1"}).status_code == 404
+    assert api.post("/api/v1/jobs/a1c1fc8d-1c4b-5628-8a4a-4fd102fc6f01/cover-letter", json={"cv_id": "cv-1"}).status_code == 404
 
     _mocks(monkeypatch)
     monkeypatch.setattr(llm_service, "generate_json", AsyncMock(side_effect=RuntimeError("tüm modeller düştü")))
-    resp = api.post("/api/v1/jobs/job-1/cover-letter", json={"cv_id": "cv-1"})
+    resp = api.post("/api/v1/jobs/7c991125-2ca3-574e-8fa2-b9313e38e53a/cover-letter", json={"cv_id": "cv-1"})
     assert resp.status_code == 503 and "hazırlanamadı" in resp.json()["detail"]

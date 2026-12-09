@@ -32,7 +32,7 @@ def test_finish_early_forces_evaluation_regardless_of_question_count(client, mon
     next_question_mock = AsyncMock(return_value="ÇAĞRILMAMALI")
     monkeypatch.setattr(llm_service, "get_next_question", next_question_mock)
 
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
 
     assert resp.status_code == 200
     body = resp.json()
@@ -60,7 +60,7 @@ def test_finish_early_returns_409_when_finalization_claim_lost(client, monkeypat
     eval_mock = AsyncMock(return_value={"technical_score": 1, "confidence_score": 1, "vocabulary_score": 1, "feedback": "x"})
     monkeypatch.setattr(llm_service, "get_final_evaluation", eval_mock)
 
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
 
     assert resp.status_code == 409
     eval_mock.assert_not_awaited()
@@ -84,7 +84,7 @@ def test_finish_early_releases_claim_when_final_evaluation_raises(client, monkey
 
     monkeypatch.setattr(llm_service, "get_final_evaluation", AsyncMock(side_effect=RuntimeError("LLM çöktü")))
 
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
 
     assert resp.status_code == 503
     release_mock.assert_awaited_once()
@@ -105,7 +105,7 @@ def test_finish_early_returns_403_for_other_users_interview(client, monkeypatch)
         interview_route, "get_interview",
         AsyncMock(return_value={"user_id": "someone-else", "role": "Backend Developer", "topic": "Python", "status": "ongoing"}),
     )
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
     assert resp.status_code == 404  # başkasının mülakatı: varlığı sızdırılmaz
 
 
@@ -114,7 +114,7 @@ def test_finish_early_returns_400_when_already_completed(client, monkeypatch):
         interview_route, "get_interview",
         AsyncMock(return_value={"user_id": "user-1", "role": "Backend Developer", "topic": "Python", "status": "completed"}),
     )
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
     assert resp.status_code == 400
 
 
@@ -132,7 +132,7 @@ def test_finish_retry_after_failed_evaluation_returns_clear_503(client, monkeypa
     monkeypatch.setattr(interview_route, "finish_interview_and_evaluate", AsyncMock(return_value={}))
     monkeypatch.setattr(llm_service, "get_final_evaluation", AsyncMock(side_effect=LLMUnavailable(TimeoutError())))
 
-    resp = client.post("/api/v1/interview/interview-1/finish")
+    resp = client.post("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f/finish")
 
     assert resp.status_code == 503 and resp.json()["detail"] == interview_route.EVALUATION_FAILED
     release_mock.assert_awaited_once()

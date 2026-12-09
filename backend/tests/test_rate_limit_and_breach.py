@@ -77,8 +77,8 @@ def test_heavy_endpoint_returns_429_in_turkish_with_retry_after(client, monkeypa
     monkeypatch.setattr(rate_limit, "_llm_limiter", SlidingWindowLimiter([(1, 60.0)]))
     monkeypatch.setattr("app.api.routes.cv.cv_analysis_service.analyze_cv", AsyncMock(side_effect=ValueError("CV bulunamadı")))
 
-    first = client.post("/api/v1/cv/cv-1/analyze")
-    second = client.post("/api/v1/cv/cv-1/analyze")
+    first = client.post("/api/v1/cv/9c1e3790-c756-57af-80d4-486524af5916/analyze")
+    second = client.post("/api/v1/cv/9c1e3790-c756-57af-80d4-486524af5916/analyze")
     assert first.status_code != 429
     assert second.status_code == 429
     assert "çok fazla istek" in second.json()["detail"] and int(second.headers["Retry-After"]) >= 1
@@ -155,7 +155,7 @@ def test_retry_after_header_is_readable_by_browsers(client, monkeypatch):
     monkeypatch.setattr(rate_limit, "_llm_limiter", SlidingWindowLimiter([(1, 60.0)]))
     monkeypatch.setattr("app.api.routes.cv.cv_analysis_service.analyze_cv", AsyncMock(side_effect=ValueError("CV bulunamadı")))
     origin = {"Origin": "http://localhost:3002"}
-    client.post("/api/v1/cv/cv-1/analyze", headers=origin)
-    resp = client.post("/api/v1/cv/cv-1/analyze", headers=origin)
+    client.post("/api/v1/cv/9c1e3790-c756-57af-80d4-486524af5916/analyze", headers=origin)
+    resp = client.post("/api/v1/cv/9c1e3790-c756-57af-80d4-486524af5916/analyze", headers=origin)
     assert resp.status_code == 429
     assert "retry-after" in resp.headers.get("access-control-expose-headers", "").lower()

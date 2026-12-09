@@ -54,7 +54,7 @@ def test_member_rows_apply_rubric_only_to_consenting_students():
 
 
 def test_rubric_schema_requires_sum_100(client_as):
-    resp = client_as("admin").patch("/api/v1/organizations/org-a",
+    resp = client_as("admin").patch("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71",
                                     json={"rubric": {"technical": 50, "confidence": 30, "vocabulary": 30}})
     assert resp.status_code == 422
 
@@ -72,7 +72,7 @@ def test_scope_to_group_keeps_only_group_members_and_their_interviews():
 def test_small_group_hides_aggregates():
     data = {"interviews": [_inv(1, "s1"), _inv(2, "s2"), _inv(3, "s3")], "analytics": {}}
     scoped, scoped_data = insights.scope_to_group(MEMBERS, data, "g1")
-    overview = insights.build_overview({"id": "org-a", "name": "A"}, scoped, scoped_data)
+    overview = insights.build_overview({"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "A"}, scoped, scoped_data)
     assert overview["aggregates_available"] is False and overview["metric_means"] == {}
 
 
@@ -87,7 +87,7 @@ def test_assignment_targets_only_group_students():
 def test_student_of_other_group_cannot_start_group_assignment(monkeypatch):
     fake = MagicMock()
     fake.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
-        data=[{"id": "a1", "org_id": "org-a", "group_id": "g1"}])
+        data=[{"id": "a1", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "group_id": "g1"}])
     monkeypatch.setattr(assignment_service, "supabase", fake)
     monkeypatch.setattr(organization_service, "get_membership",
                         AsyncMock(return_value={"role": "candidate", "group_id": "g2"}))
@@ -113,7 +113,7 @@ def test_plan_invites_splits_invalid_members_and_duplicates():
 def test_cannot_accept_invite_of_another_email(monkeypatch):
     fake = MagicMock()
     fake.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
-        data=[{"id": "inv1", "org_id": "org-a", "email": "ali@okul.edu.tr", "role": "candidate"}])
+        data=[{"id": "inv1", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "email": "ali@okul.edu.tr", "role": "candidate"}])
     monkeypatch.setattr(groups, "supabase", fake)
     with pytest.raises(ValueError):
         asyncio.run(groups.respond_to_invite("u-mallory", "mallory@x.com", "inv1", True))
@@ -123,13 +123,13 @@ def test_cannot_accept_invite_of_another_email(monkeypatch):
 def test_accepting_invite_creates_membership_with_group(monkeypatch):
     fake = MagicMock()
     fake.table.return_value.select.return_value.eq.return_value.execute.return_value = MagicMock(
-        data=[{"id": "inv1", "org_id": "org-a", "email": "ali@okul.edu.tr", "role": "candidate", "group_id": "g1"}])
+        data=[{"id": "inv1", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "email": "ali@okul.edu.tr", "role": "candidate", "group_id": "g1"}])
     monkeypatch.setattr(groups, "supabase", fake)
     monkeypatch.setattr(organization_service, "get_membership", AsyncMock(return_value=None))
     monkeypatch.setattr(organization_service, "log_audit", AsyncMock(return_value=None))
     assert asyncio.run(groups.respond_to_invite("u-ali", "ALI@okul.edu.tr", "inv1", True))["accepted"] is True
     fake.table.return_value.insert.assert_called_once_with(
-        {"org_id": "org-a", "user_id": "u-ali", "role": "candidate", "group_id": "g1"})
+        {"org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "user_id": "u-ali", "role": "candidate", "group_id": "g1"})
 
 
 # --- CSV ---
@@ -152,7 +152,7 @@ def test_members_csv_hides_unshared_scores_and_escapes_formulas():
 
 @pytest.fixture
 def client_as(monkeypatch):
-    roles = {("org-a", u["user_id"]): u["role"] for u in MEMBERS}
+    roles = {("381ad940-e7e0-579d-a966-5b8f307c3e71", u["user_id"]): u["role"] for u in MEMBERS}
 
     async def _get_membership(org_id, user_id):
         role = roles.get((org_id, user_id))
@@ -160,7 +160,7 @@ def client_as(monkeypatch):
 
     monkeypatch.setattr(organization_service, "get_membership", _get_membership)
     monkeypatch.setattr(organization_service, "list_members", AsyncMock(return_value=MEMBERS))
-    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "org-a", "name": "A"}))
+    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "A"}))
     monkeypatch.setattr(organization_service, "log_audit", AsyncMock(return_value=None))
     monkeypatch.setattr(insights, "get_identities", AsyncMock(side_effect=lambda ids: {uid: {"email": f"{uid}@x.com", "name": None} for uid in ids}))
 
@@ -176,13 +176,13 @@ def client_as(monkeypatch):
 
 def test_candidate_cannot_manage_groups_or_invites(client_as):
     c = client_as("s1")
-    assert c.post("/api/v1/organizations/org-a/groups", json={"name": "A"}).status_code == 403
-    assert c.post("/api/v1/organizations/org-a/invites", json={"rows": [{"email": "a@b.co"}]}).status_code == 403
-    assert c.get("/api/v1/organizations/org-a/export/members.csv").status_code == 403
+    assert c.post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/groups", json={"name": "A"}).status_code == 403
+    assert c.post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/invites", json={"rows": [{"email": "a@b.co"}]}).status_code == 403
+    assert c.get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/export/members.csv").status_code == 403
 
 
 def test_instructor_cannot_invite_instructors(client_as):
-    resp = client_as("teacher").post("/api/v1/organizations/org-a/invites",
+    resp = client_as("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/invites",
                                      json={"rows": [{"email": "a@b.co"}], "role": "instructor"})
     assert resp.status_code == 403
 
@@ -190,7 +190,7 @@ def test_instructor_cannot_invite_instructors(client_as):
 def test_bulk_invite_skips_existing_members(client_as, monkeypatch):
     create = AsyncMock(return_value={"invited": 1, "already_member": ["s1@x.com"], "invalid": [], "truncated": 0})
     monkeypatch.setattr(groups, "create_invites", create)
-    resp = client_as("teacher").post("/api/v1/organizations/org-a/invites",
+    resp = client_as("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/invites",
                                      json={"rows": [{"email": "new@x.com"}, {"email": "s1@x.com"}]})
     assert resp.status_code == 200 and resp.json()["invited"] == 1
     assert "s1@x.com" in create.await_args.args[5]  # mevcut üyelerin e-postaları iletildi
@@ -200,7 +200,7 @@ def test_export_members_csv_endpoint(client_as, monkeypatch):
     monkeypatch.setattr(progress_service, "fetch_org_data",
                         lambda org_id: {"interviews": [_inv(1, "s1"), _inv(2, "s2")], "analytics": {}})
     monkeypatch.setattr(groups, "list_groups", AsyncMock(return_value=[{"id": "g1", "name": "A Şubesi"}]))
-    resp = client_as("teacher").get("/api/v1/organizations/org-a/export/members.csv")
+    resp = client_as("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/export/members.csv")
     assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/csv")
     body = resp.content.decode("utf-8-sig")
     assert "s1@x.com" in body and "A Şubesi" in body

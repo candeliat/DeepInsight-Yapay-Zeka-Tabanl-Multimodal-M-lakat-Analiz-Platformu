@@ -30,7 +30,7 @@ MEMBERS = [
 ]
 
 
-def _inv(i, user, status="completed", score=70, assignment="a1", day="2026-10-05"):
+def _inv(i, user, status="completed", score=70, assignment="ddedc9cf-12ef-5390-b05c-666ead2549a8", day="2026-10-05"):
     return {"id": f"i{i}", "user_id": user, "assignment_id": assignment, "status": status,
             "technical_score": score, "confidence_score": score, "vocabulary_score": score,
             "created_at": f"{day}T10:00:00+00:00"}
@@ -82,10 +82,10 @@ def test_rows_mark_not_started():
 
 def test_org_list_counts_only_candidates(monkeypatch):
     monkeypatch.setattr(assignment_service, "supabase", _fake_db({
-        "assignments": [{"id": "a1", "org_id": "org-a", "title": "React ödevi"}],
+        "assignments": [{"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "React ödevi"}],
         "interviews": [_inv(1, "s1"), _inv(2, "s2", "ongoing"), _inv(3, "teacher")],
     }))
-    [item] = asyncio.run(assignment_service.list_org_assignments("org-a", MEMBERS))
+    [item] = asyncio.run(assignment_service.list_org_assignments("381ad940-e7e0-579d-a966-5b8f307c3e71", MEMBERS))
     assert item["total_candidates"] == 3 and item["completed_count"] == 1 and item["in_progress_count"] == 1
 
 
@@ -93,21 +93,21 @@ def test_org_list_counts_only_candidates(monkeypatch):
 
 def test_my_assignments_status_overdue_and_order(monkeypatch):
     monkeypatch.setattr(assignment_service, "supabase", _fake_db({
-        "memberships": [{"org_id": "org-a"}],
-        "organizations": [{"id": "org-a", "name": "Ege Kariyer"}],
+        "memberships": [{"org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71"}],
+        "organizations": [{"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege Kariyer"}],
         "assignments": [
-            {"id": "a1", "org_id": "org-a", "title": "Bitti", "due_at": "2026-10-01T00:00:00+00:00", "created_at": "2026-09-20"},
-            {"id": "a2", "org_id": "org-a", "title": "Gecikti", "due_at": "2026-10-05T00:00:00+00:00", "created_at": "2026-09-21"},
-            {"id": "a3", "org_id": "org-a", "title": "Yakında", "due_at": "2026-10-20T00:00:00+00:00", "created_at": "2026-09-22"},
+            {"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "Bitti", "due_at": "2026-10-01T00:00:00+00:00", "created_at": "2026-09-20"},
+            {"id": "a2", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "Gecikti", "due_at": "2026-10-05T00:00:00+00:00", "created_at": "2026-09-21"},
+            {"id": "a3", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "title": "Yakında", "due_at": "2026-10-20T00:00:00+00:00", "created_at": "2026-09-22"},
         ],
-        "interviews": [_inv(1, "s2", score=45, assignment="a1")],
+        "interviews": [_inv(1, "s2", score=45, assignment="ddedc9cf-12ef-5390-b05c-666ead2549a8")],
     }))
     items = asyncio.run(assignment_service.my_assignments("s2", now=NOW))
     by_id = {a["id"]: a for a in items}
-    assert by_id["a1"]["status"] == "completed" and by_id["a1"]["my_score"] == 45  # öğrenci kendi skorunu görür
+    assert by_id["ddedc9cf-12ef-5390-b05c-666ead2549a8"]["status"] == "completed" and by_id["ddedc9cf-12ef-5390-b05c-666ead2549a8"]["my_score"] == 45  # öğrenci kendi skorunu görür
     assert by_id["a2"]["overdue"] is True and by_id["a3"]["overdue"] is False
-    assert by_id["a1"]["overdue"] is False and by_id["a1"]["org_name"] == "Ege Kariyer"
-    assert [a["id"] for a in items] == ["a2", "a3", "a1"]  # yapılacaklar önce, tamamlanan sonda
+    assert by_id["ddedc9cf-12ef-5390-b05c-666ead2549a8"]["overdue"] is False and by_id["ddedc9cf-12ef-5390-b05c-666ead2549a8"]["org_name"] == "Ege Kariyer"
+    assert [a["id"] for a in items] == ["a2", "a3", "ddedc9cf-12ef-5390-b05c-666ead2549a8"]  # yapılacaklar önce, tamamlanan sonda
 
 
 def test_my_assignments_empty_when_not_candidate(monkeypatch):
@@ -117,7 +117,7 @@ def test_my_assignments_empty_when_not_candidate(monkeypatch):
 
 # --- ödevden mülakat başlatma ---
 
-ASSIGNMENT = {"id": "a1", "org_id": "org-a", "role": "Backend Developer", "topic": "Python", "difficulty": "UZMAN"}
+ASSIGNMENT = {"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "role": "Backend Developer", "topic": "Python", "difficulty": "UZMAN"}
 
 
 def _start_mocks(monkeypatch):
@@ -138,13 +138,13 @@ def test_start_from_assignment_uses_assignment_values(client, monkeypatch):
     monkeypatch.setattr(assignment_service, "get_assignment_for_member", AsyncMock(return_value=ASSIGNMENT))
 
     resp = client.post("/api/v1/interview/start",
-                       json={"role": "Başka rol", "topic": "Başka konu", "difficulty": "junior", "assignment_id": "a1"})
+                       json={"role": "Başka rol", "topic": "Başka konu", "difficulty": "junior", "assignment_id": "ddedc9cf-12ef-5390-b05c-666ead2549a8"})
 
     assert resp.status_code == 200
     kwargs = create.await_args.kwargs
     assert (kwargs["role"], kwargs["topic"], kwargs["difficulty"]) == ("Backend Developer", "Python", "UZMAN")
-    assert kwargs["org_id"] == "org-a" and kwargs["assignment_id"] == "a1"
-    quota.assert_awaited_once_with("org-a")  # kurum kotası ödev için de uygulanır
+    assert kwargs["org_id"] == "381ad940-e7e0-579d-a966-5b8f307c3e71" and kwargs["assignment_id"] == "ddedc9cf-12ef-5390-b05c-666ead2549a8"
+    quota.assert_awaited_once_with("381ad940-e7e0-579d-a966-5b8f307c3e71")  # kurum kotası ödev için de uygulanır
 
 
 def test_start_from_foreign_assignment_returns_404(client, monkeypatch):
@@ -159,7 +159,7 @@ def test_start_from_foreign_assignment_returns_404(client, monkeypatch):
 
 @pytest.fixture
 def as_user(monkeypatch):
-    roles = {("org-a", "teacher"): "instructor", ("org-a", "s1"): "candidate"}
+    roles = {("381ad940-e7e0-579d-a966-5b8f307c3e71", "teacher"): "instructor", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "s1"): "candidate"}
 
     async def _get_membership(org_id, user_id):
         role = roles.get((org_id, user_id))
@@ -167,7 +167,7 @@ def as_user(monkeypatch):
 
     monkeypatch.setattr(organization_service, "get_membership", _get_membership)
     monkeypatch.setattr(organization_service, "list_members", AsyncMock(return_value=MEMBERS))
-    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "org-a", "rubric": None}))
+    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "rubric": None}))
     monkeypatch.setattr(organization_service, "log_audit", AsyncMock(return_value=None))
     monkeypatch.setattr(insights, "get_identities", AsyncMock(side_effect=lambda ids: {uid: {"email": f"{uid}@x.com", "name": None} for uid in ids}))
 
@@ -185,30 +185,30 @@ BODY = {"title": "React ödevi", "role": "Frontend", "topic": "React", "difficul
 
 
 def test_candidate_cannot_create_assignment(as_user):
-    assert as_user("s1").post("/api/v1/organizations/org-a/assignments", json=BODY).status_code == 403
+    assert as_user("s1").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments", json=BODY).status_code == 403
 
 
 def test_instructor_creates_assignment_with_normalized_level(as_user, monkeypatch):
-    create = AsyncMock(return_value={"id": "a1", "org_id": "org-a", **{k: v for k, v in BODY.items() if k != "difficulty"},
+    create = AsyncMock(return_value={"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71", **{k: v for k, v in BODY.items() if k != "difficulty"},
                                      "difficulty": "ORTA", "due_at": "2026-10-20T15:00:00+00:00"})
     monkeypatch.setattr(assignment_service, "create_assignment", create)
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments", json=BODY)
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments", json=BODY)
     assert resp.status_code == 200 and resp.json()["total_candidates"] == 3
     assert create.await_args.args[2]["difficulty"] == "ORTA"
 
 
 def test_invalid_level_rejected(as_user):
-    resp = as_user("teacher").post("/api/v1/organizations/org-a/assignments", json={**BODY, "difficulty": "KOLAY"})
+    resp = as_user("teacher").post("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments", json={**BODY, "difficulty": "KOLAY"})
     assert resp.status_code == 422
 
 
 def test_students_endpoint_hides_unshared_scores(as_user, monkeypatch):
-    monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value={"id": "a1"}))
+    monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value={"id": "ddedc9cf-12ef-5390-b05c-666ead2549a8"}))
     monkeypatch.setattr(assignment_service, "assignment_interviews", lambda ids: [_inv(1, "s1", score=80), _inv(2, "s2", score=40)])
-    rows = {r["user_id"]: r for r in as_user("teacher").get("/api/v1/organizations/org-a/assignments/a1/students").json()}
+    rows = {r["user_id"]: r for r in as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/ddedc9cf-12ef-5390-b05c-666ead2549a8/students").json()}
     assert rows["s1"]["score"] == 80 and rows["s2"]["score"] is None and rows["s2"]["status"] == "completed"
 
 
 def test_assignment_of_other_org_is_404(as_user, monkeypatch):
     monkeypatch.setattr(assignment_service, "get_org_assignment", AsyncMock(return_value=None))
-    assert as_user("teacher").get("/api/v1/organizations/org-a/assignments/a-other/students").status_code == 404
+    assert as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/assignments/dd2a7b04-2c2d-540d-98e2-13724e835744/students").status_code == 404

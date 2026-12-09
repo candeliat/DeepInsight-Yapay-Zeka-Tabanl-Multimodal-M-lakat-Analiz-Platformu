@@ -34,7 +34,7 @@ def client():
 
 def _question_row(**overrides):
     base = {
-        "id": "q-1", "role": "Backend Developer", "topic": "Python", "difficulty": "ORTA",
+        "id": "8b8ff537-0700-56dc-8fd5-98139f32c641", "role": "Backend Developer", "topic": "Python", "difficulty": "ORTA",
         "question_text": "GIL nedir?", "tags": [], "family_id": None,
         "times_served": 0, "is_active": True, "created_at": "2026-01-01T00:00:00Z",
     }
@@ -112,7 +112,7 @@ def test_update_question_success(client, monkeypatch):
     update_mock = AsyncMock(return_value=_question_row(question_text="Güncellenmiş soru"))
     monkeypatch.setattr(route.admin_service, "update_question", update_mock)
 
-    resp = client.patch("/api/v1/question-bank/questions/q-1", json={"question_text": "Güncellenmiş soru"})
+    resp = client.patch("/api/v1/question-bank/questions/8b8ff537-0700-56dc-8fd5-98139f32c641", json={"question_text": "Güncellenmiş soru"})
 
     assert resp.status_code == 200
     assert resp.json()["question_text"] == "Güncellenmiş soru"
@@ -130,10 +130,10 @@ def test_delete_question_success(client, monkeypatch):
     delete_mock = AsyncMock(return_value=None)
     monkeypatch.setattr(route.admin_service, "delete_question", delete_mock)
 
-    resp = client.delete("/api/v1/question-bank/questions/q-1")
+    resp = client.delete("/api/v1/question-bank/questions/8b8ff537-0700-56dc-8fd5-98139f32c641")
 
     assert resp.status_code == 200
-    delete_mock.assert_awaited_once_with("q-1")
+    delete_mock.assert_awaited_once_with("8b8ff537-0700-56dc-8fd5-98139f32c641")
 
 
 def test_list_gaps_returns_service_result(client, monkeypatch):
@@ -155,7 +155,7 @@ def test_list_gaps_returns_service_result(client, monkeypatch):
 
 def _candidate_row(**overrides):
     base = {
-        "id": "c-1", "role": "Backend Developer", "topic": "Python", "difficulty": "ORTA",
+        "id": "61348f51-94b4-576a-b3ba-5946a11304fc", "role": "Backend Developer", "topic": "Python", "difficulty": "ORTA",
         "question_text": "Yeni önerilen soru?", "source_gap_id": "g-1", "status": "pending",
         "created_at": "2026-01-01T00:00:00Z", "reviewed_at": None,
     }
@@ -193,11 +193,11 @@ def test_approve_candidate_success(client, monkeypatch):
     approve_mock = AsyncMock(return_value=_question_row(id="q-new", question_text="Yeni önerilen soru?"))
     monkeypatch.setattr(route.admin_service, "approve_candidate", approve_mock)
 
-    resp = client.post("/api/v1/question-bank/candidates/c-1/approve")
+    resp = client.post("/api/v1/question-bank/candidates/61348f51-94b4-576a-b3ba-5946a11304fc/approve")
 
     assert resp.status_code == 200
     assert resp.json()["question_text"] == "Yeni önerilen soru?"
-    approve_mock.assert_awaited_once_with("c-1")
+    approve_mock.assert_awaited_once_with("61348f51-94b4-576a-b3ba-5946a11304fc")
 
 
 def test_approve_candidate_returns_404_when_not_found(client, monkeypatch):
@@ -212,7 +212,7 @@ def test_reject_candidate_success(client, monkeypatch):
     reject_mock = AsyncMock(return_value=None)
     monkeypatch.setattr(route.admin_service, "reject_candidate", reject_mock)
 
-    resp = client.post("/api/v1/question-bank/candidates/c-1/reject")
+    resp = client.post("/api/v1/question-bank/candidates/61348f51-94b4-576a-b3ba-5946a11304fc/reject")
 
     assert resp.status_code == 200
-    reject_mock.assert_awaited_once_with("c-1")
+    reject_mock.assert_awaited_once_with("61348f51-94b4-576a-b3ba-5946a11304fc")

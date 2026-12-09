@@ -119,7 +119,7 @@ def test_usage_record_carries_org_only_when_bound(monkeypatch):
     async def go():
         svc = llm_module.LLMService()
         svc._persist_usage("evaluation", "m-a", None, 0.0, None)  # bağlam yok: kişisel çağrı
-        llm_module.bind_usage_context({"id": "int-1", "org_id": "org-a"})
+        llm_module.bind_usage_context({"id": "int-1", "org_id": "381ad940-e7e0-579d-a966-5b8f307c3e71"})
         svc._persist_usage("evaluation", "m-a", None, 0.0, None)
         llm_module.bind_usage_context({"id": "int-2", "org_id": None})  # bireysel mülakat
         svc._persist_usage("evaluation", "m-a", None, 0.0, None)
@@ -127,14 +127,14 @@ def test_usage_record_carries_org_only_when_bound(monkeypatch):
 
     asyncio.run(go())
     assert "org_id" not in written[0] and "interview_id" not in written[0]
-    assert written[1]["org_id"] == "org-a" and written[1]["interview_id"] == "int-1"
+    assert written[1]["org_id"] == "381ad940-e7e0-579d-a966-5b8f307c3e71" and written[1]["interview_id"] == "int-1"
     assert "org_id" not in written[2] and written[2]["interview_id"] == "int-2"
 
 
 # --- PDF ---
 
 OVERVIEW_HIDDEN = {
-    "org": {"id": "org-a", "name": "Ege <Kariyer>", "monthly_interview_quota": 100, "rubric": None},
+    "org": {"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege <Kariyer>", "monthly_interview_quota": 100, "rubric": None},
     "member_counts": {"candidate": 2, "org_admin": 1}, "completed_count": 4, "contributors": 2,
     "active_students_30d": 2, "month_interviews": 3, "min_cohort": 3, "aggregates_available": False,
     "metric_means": {}, "weekly": [], "topics": [],
@@ -197,41 +197,41 @@ def report_mocks(monkeypatch):
 
 
 def test_usage_endpoint_admin_only(as_user, monkeypatch):
-    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "org-a", "name": "Ege"}))
+    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege"}))
     usage = AsyncMock(return_value={"month": "2026-10", "calls": 2})
     monkeypatch.setattr(org_usage_service, "org_usage", usage)
-    roles = {("org-a", "admin1"): "org_admin", ("org-a", "teacher"): "instructor"}
+    roles = {("381ad940-e7e0-579d-a966-5b8f307c3e71", "admin1"): "org_admin", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "teacher"): "instructor"}
     monkeypatch.setattr(organization_service, "get_membership",
                         AsyncMock(side_effect=lambda org, uid: {"role": roles[(org, uid)]} if (org, uid) in roles else None))
-    assert as_user("teacher").get("/api/v1/organizations/org-a/usage").status_code == 403
-    resp = as_user("admin1").get("/api/v1/organizations/org-a/usage?month=2026-09")
+    assert as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/usage").status_code == 403
+    resp = as_user("admin1").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/usage?month=2026-09")
     assert resp.status_code == 200 and usage.await_args.args[1] == "2026-09"
-    assert as_user("admin1").get("/api/v1/organizations/org-a/usage?month=eylul").status_code == 422
+    assert as_user("admin1").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/usage?month=eylul").status_code == 422
 
 
 def test_report_pdf_instructor_has_no_usage_admin_has(as_user, monkeypatch, report_mocks):
-    roles = {("org-a", "admin1"): "org_admin", ("org-a", "teacher"): "instructor", ("org-a", "s1"): "candidate"}
+    roles = {("381ad940-e7e0-579d-a966-5b8f307c3e71", "admin1"): "org_admin", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "teacher"): "instructor", ("381ad940-e7e0-579d-a966-5b8f307c3e71", "s1"): "candidate"}
     monkeypatch.setattr(organization_service, "get_membership",
                         AsyncMock(side_effect=lambda org, uid: {"role": roles[(org, uid)]} if (org, uid) in roles else None))
-    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "org-a", "name": "Ege", "rubric": None}))
+    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege", "rubric": None}))
     audit = AsyncMock(return_value=None)
     monkeypatch.setattr(organization_service, "log_audit", audit)
 
-    assert as_user("s1").get("/api/v1/organizations/org-a/report.pdf").status_code == 403
+    assert as_user("s1").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/report.pdf").status_code == 403
 
-    resp = as_user("teacher").get("/api/v1/organizations/org-a/report.pdf")
+    resp = as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/report.pdf")
     assert resp.status_code == 200 and resp.headers["content-type"] == "application/pdf"
     assert "Yapay zekâ kullanımı" not in _text(resp.content)
     report_mocks.assert_not_awaited()
 
-    resp = as_user("admin1").get("/api/v1/organizations/org-a/report.pdf")
+    resp = as_user("admin1").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/report.pdf")
     assert "Yapay zekâ kullanımı" in _text(resp.content)
     assert audit.await_args.args[2] == "export.report"
 
 
 def test_group_report_lists_only_group_assignments(as_user, monkeypatch, report_mocks):
     monkeypatch.setattr(organization_service, "get_membership", AsyncMock(return_value={"role": "instructor"}))
-    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "org-a", "name": "Ege", "rubric": None}))
-    text = _text(as_user("teacher").get("/api/v1/organizations/org-a/report.pdf?group_id=g1").content)
+    monkeypatch.setattr(organization_service, "get_organization", AsyncMock(return_value={"id": "381ad940-e7e0-579d-a966-5b8f307c3e71", "name": "Ege", "rubric": None}))
+    text = _text(as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/report.pdf?group_id=g1").content)
     assert "Grup: A Şubesi" in text and "A grubu ödevi" in text and "Kurum geneli" not in text
-    assert as_user("teacher").get("/api/v1/organizations/org-a/report.pdf?group_id=yok").status_code == 404
+    assert as_user("teacher").get("/api/v1/organizations/381ad940-e7e0-579d-a966-5b8f307c3e71/report.pdf?group_id=yok").status_code == 404

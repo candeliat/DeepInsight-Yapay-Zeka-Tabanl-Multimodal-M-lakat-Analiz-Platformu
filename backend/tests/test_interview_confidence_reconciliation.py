@@ -19,7 +19,7 @@ from test_interview_chat_flow import client  # noqa: F401
 
 def _interview(**overrides):
     base = {
-        "id": "interview-1",
+        "id": "b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f",
         "user_id": "user-1",
         "role": "Backend Developer",
         "topic": "Python",
@@ -37,7 +37,7 @@ def test_my_interviews_uses_objective_confidence_when_analysis_completed(client,
     monkeypatch.setattr(interview_route, "get_user_interviews", AsyncMock(return_value=[_interview()]))
     monkeypatch.setattr(
         interview_route, "get_completed_confidence_map",
-        AsyncMock(return_value={"interview-1": 90.0}),
+        AsyncMock(return_value={"b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f": 90.0}),
     )
 
     resp = client.get("/api/v1/interview/me")
@@ -75,10 +75,10 @@ def test_interview_detail_uses_objective_confidence_when_analysis_completed(clie
     monkeypatch.setattr(interview_route, "get_interview_history", AsyncMock(return_value=[]))
     monkeypatch.setattr(
         interview_route, "get_completed_confidence_map",
-        AsyncMock(return_value={"interview-1": 90.0}),
+        AsyncMock(return_value={"b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f": 90.0}),
     )
 
-    resp = client.get("/api/v1/interview/interview-1")
+    resp = client.get("/api/v1/interview/b7ba06b0-54f0-5a3a-8c91-bcf4f8a0dd2f")
 
     assert resp.status_code == 200
     body = resp.json()

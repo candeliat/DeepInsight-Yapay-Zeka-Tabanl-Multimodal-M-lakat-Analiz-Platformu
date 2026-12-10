@@ -64,7 +64,7 @@ def _fake_supabase(rows):
 
 
 def _no_embedding(monkeypatch):
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(side_effect=AssertionError("embedding çağrılmamalı")))
+    monkeypatch.setattr(qbs, "embed_text_local_if_ready", MagicMock(side_effect=AssertionError("embedding çağrılmamalı")))
 
 
 def test_interview_tags_topic_vs_role():
@@ -98,7 +98,7 @@ def test_off_topic_rows_are_never_selected(monkeypatch):
     # Veritabanı sorgusu örtüşen her şeyi döndürse bile sıralama konu dışını eler.
     rows = [_q("ml", ["machinelearning"]), _q("ds1", ["veriyapilari"]), _q("ds2", ["algoritma", "veriyapilari"])]
     monkeypatch.setattr(qbs, "supabase", _fake_supabase(rows))
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1]))
+    monkeypatch.setattr(qbs, "embed_text_local_if_ready", MagicMock(return_value=[0.1]))
 
     pool = run(qbs.fetch_question_pool("Yazılım Mühendisi", "Veri Yapıları ve Algoritmalar", None, size=5))
 
@@ -123,7 +123,7 @@ def test_exact_difficulty_preferred_and_adjacent_fills(monkeypatch):
 def test_behavioral_questions_only_for_behavioral_interviews(monkeypatch):
     rows = [_q("t1", ["python"]), _q("b1", ["davranissal", "python"], qtype="davranissal")]
     monkeypatch.setattr(qbs, "supabase", _fake_supabase(rows))
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1]))
+    monkeypatch.setattr(qbs, "embed_text_local_if_ready", MagicMock(return_value=[0.1]))
 
     technical = run(qbs.fetch_question_pool("Backend Developer", "Python", None, size=2))
     assert [p["id"] for p in technical] == ["t1"]
@@ -135,13 +135,13 @@ def test_behavioral_questions_only_for_behavioral_interviews(monkeypatch):
 def test_unknown_topic_skips_tag_query_and_uses_semantic(monkeypatch):
     fake = _fake_supabase([_q("x", ["python"])])
     monkeypatch.setattr(qbs, "supabase", fake)
-    embed = AsyncMock(return_value=[0.1])
-    monkeypatch.setattr(llm_service, "embed_text", embed)
+    embed = MagicMock(return_value=[0.1])
+    monkeypatch.setattr(qbs, "embed_text_local_if_ready", embed)
 
     pool = run(qbs.fetch_question_pool("Uzay Mühendisi", "Roket itkisi", None, size=3))
 
     assert pool == []
-    embed.assert_awaited_once()
+    embed.assert_called_once()
     assert not any(name == "overlaps" for name, _ in fake.calls)
 
 

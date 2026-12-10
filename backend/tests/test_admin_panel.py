@@ -78,7 +78,7 @@ def test_inventory_lists_chain_with_live_breaker_state(as_role, monkeypatch):
     assert chain[0]["circuit_open"] is True and chain[1]["circuit_open"] is False
     assert all(c["json_mode"] == (c["model"] not in llm_service.JSON_MODE_UNSUPPORTED) for c in chain)
     ids = {c["id"] for c in data["components"]}
-    assert {"embedding_api", "embedding_local", "whisper", "ocr", "face", "rules"} <= ids
+    assert {"embedding_local", "whisper", "ocr", "face", "rules"} <= ids
     assert {p["purpose"] for p in data["llm"]["purposes"]} == set(PURPOSES)
 
 

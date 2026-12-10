@@ -1,6 +1,6 @@
 """
 `question_bank_service.fetch_question_pool` için birim testleri — Supabase ve
-embedding API'sine gerçek istek ATILMAZ; `llm_service.embed_text` ve
+embedding modeline gerçek istek ATILMAZ; `embed_text_local_if_ready` ve
 `question_bank_service.supabase` mock'lanır.
 
 Ana amaçlar:
@@ -19,7 +19,6 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import app.services.question_bank_service as question_bank_service
-from app.services.llm_service import llm_service
 
 
 def run(coro):
@@ -113,7 +112,7 @@ def _rpc_calls_named(fake_supabase, name):
 
 def test_fetch_question_pool_returns_rows_above_threshold(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.35)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.8), _row("q2", 0.5)])
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -126,7 +125,7 @@ def test_fetch_question_pool_returns_rows_above_threshold(monkeypatch):
         {"id": "q1", "question_text": "Soru q1", "similarity": 0.8, "answer_points": []},
         {"id": "q2", "question_text": "Soru q2", "similarity": 0.5, "answer_points": []},
     ]
-    match_calls = _rpc_calls_named(fake_supabase, "match_questions")
+    match_calls = _rpc_calls_named(fake_supabase, "match_questions_local")
     assert len(match_calls) == 1
     assert match_calls[0].args[1]["filter_difficulty"] == "ORTA"
     # match_count artık size değil, exposure yeniden-sıralaması için
@@ -136,7 +135,7 @@ def test_fetch_question_pool_returns_rows_above_threshold(monkeypatch):
 
 def test_fetch_question_pool_drops_rows_below_threshold(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.6)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([
         _row("q1", 0.9, role="r", topic="t", difficulty=None),
@@ -150,8 +149,7 @@ def test_fetch_question_pool_drops_rows_below_threshold(monkeypatch):
     assert pool[0]["id"] == "q1"
 
 
-def test_fetch_question_pool_returns_empty_when_embedding_and_local_fallback_both_fail(monkeypatch):
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(side_effect=RuntimeError("AI servisi ile iletişim kurulamadı.")))
+def test_fetch_question_pool_returns_empty_when_embedding_fails(monkeypatch):
     monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(side_effect=RuntimeError("yerel model yüklenemedi")))
     fake_supabase = _fake_supabase([])
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -162,23 +160,22 @@ def test_fetch_question_pool_returns_empty_when_embedding_and_local_fallback_bot
     fake_supabase.rpc.assert_not_called()
 
 
-def test_fetch_question_pool_falls_back_to_local_embedding_when_api_fails(monkeypatch):
-    monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(side_effect=RuntimeError("AI servisi ile iletişim kurulamadı.")))
-    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
+def test_semantic_search_embeds_only_the_topic(monkeypatch):
+    # Rol ve kalıp sözler eklenince yerel model alakasız konuları ayıramıyordu.
+    embed = MagicMock(return_value=[0.1, 0.2, 0.3])
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", embed)
+    monkeypatch.setattr(question_bank_service, "supabase", _fake_supabase([_row("ilgili", 0.85), _row("alakasiz", 0.82)]))
 
-    fake_supabase = _fake_supabase([_row("q1", 0.8)])
-    monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
+    pool = run(question_bank_service.fetch_question_pool(
+        role="Aşçı", topic="İtalyan mutfağı", difficulty=None, size=5, skills_hint=["bıçak"],
+    ))
 
-    pool = run(question_bank_service.fetch_question_pool(role="X", topic="Y", difficulty=None, size=5))
-
-    assert pool == [{"id": "q1", "question_text": "Soru q1", "similarity": 0.8, "answer_points": []}]
-    match_calls = _rpc_calls_named(fake_supabase, "match_questions_local")
-    assert len(match_calls) == 1
+    embed.assert_called_once_with("İtalyan mutfağı")
+    assert [p["id"] for p in pool] == ["ilgili"]  # varsayılan eşik 0,83
 
 
 def test_fetch_question_pool_returns_empty_when_rpc_fails(monkeypatch):
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
     fake_supabase = MagicMock()
     fake_supabase.rpc.return_value.execute.side_effect = RuntimeError("RPC bulunamadı")
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -214,7 +211,7 @@ def test_fetch_question_pool_penalizes_heavily_served_question(monkeypatch):
     """
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_EXPOSURE_PENALTY", 0.5)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([
         _row("cok-sorulmus", 0.50, times_served=50),
@@ -229,7 +226,7 @@ def test_fetch_question_pool_penalizes_heavily_served_question(monkeypatch):
 
 def test_fetch_question_pool_increments_times_served_for_selected_questions(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.8), _row("q2", 0.6)])
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -243,7 +240,7 @@ def test_fetch_question_pool_increments_times_served_for_selected_questions(monk
 
 def test_fetch_question_pool_does_not_increment_times_served_when_pool_empty(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.9)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.1)])  # eşik altı -> havuz boş
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -256,13 +253,13 @@ def test_fetch_question_pool_does_not_increment_times_served_when_pool_empty(mon
 def test_fetch_question_pool_survives_when_increment_times_served_fails(monkeypatch):
     """times_served güncellemesi başarısız olsa bile havuz sonucu etkilenmemeli."""
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = MagicMock()
 
     def _rpc(name, params=None, **kwargs):
         m = MagicMock()
-        if name == "match_questions":
+        if name == "match_questions_local":
             m.execute.return_value = _FakeResult([_row("q1", 0.8)])
         elif name == "increment_times_served":
             m.execute.side_effect = RuntimeError("bağlantı koptu")
@@ -283,7 +280,7 @@ def test_fetch_question_pool_survives_when_increment_times_served_fails(monkeypa
 
 def test_fetch_question_pool_logs_gap_when_pool_smaller_than_size(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.8)])  # yalnızca 1 aday, size=3 istendi
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -300,7 +297,7 @@ def test_fetch_question_pool_logs_gap_when_pool_smaller_than_size(monkeypatch):
 
 def test_fetch_question_pool_updates_existing_gap_miss_count(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.9)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([], gap_existing_row={"id": "gap-1", "miss_count": 3})
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -315,7 +312,7 @@ def test_fetch_question_pool_updates_existing_gap_miss_count(monkeypatch):
 
 def test_fetch_question_pool_does_not_log_gap_when_pool_full(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.8), _row("q2", 0.7)])
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -328,7 +325,7 @@ def test_fetch_question_pool_does_not_log_gap_when_pool_full(monkeypatch):
 
 def test_fetch_question_pool_survives_when_gap_logging_fails(monkeypatch):
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("q1", 0.8)])
     fake_supabase._gaps_table.select.side_effect = RuntimeError("tablo bulunamadı")
@@ -351,7 +348,7 @@ def test_fetch_question_pool_expands_family_into_escalating_chain(monkeypatch):
     doldurulmalı.
     """
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase(
         [
@@ -382,7 +379,7 @@ def test_fetch_question_pool_falls_back_to_single_row_when_family_chain_lookup_e
     yalnız kalmışsa), en azından eşleşen tek soru havuzda kalmalı — mülakat
     kesintiye uğramamalı."""
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase([_row("fam-x", 0.8, family_id="orphan-family")], family_chains={})
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)
@@ -397,7 +394,7 @@ def test_fetch_question_pool_expands_same_family_only_once(monkeypatch):
     İLK karşılaşmada bir kez çekilmeli — ikinci aday zaten `used_ids`
     içinde bulunup atlanmalı, tekrar bir table() sorgusu tetiklenmemeli."""
     monkeypatch.setattr(question_bank_service.settings, "QUESTION_BANK_MIN_SIMILARITY", 0.1)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1, 0.2, 0.3]))
+    monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1, 0.2, 0.3]))
 
     fake_supabase = _fake_supabase(
         [
@@ -421,9 +418,8 @@ def test_fetch_question_pool_expands_same_family_only_once(monkeypatch):
 
 
 
-def test_fetch_question_pool_skips_local_fallback_while_model_is_cold(monkeypatch):
-    # API çöktü ve yerel model henüz yüklenmedi: mülakat başlangıcı ~75 sn yükleme beklemez.
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(side_effect=RuntimeError("AI servisi ile iletişim kurulamadı.")))
+def test_fetch_question_pool_skips_semantic_search_while_model_is_cold(monkeypatch):
+    # Model henüz yüklenmedi: mülakat başlangıcı ~75 sn yükleme beklemez.
     monkeypatch.setattr(question_bank_service, "embed_text_local_if_ready", MagicMock(return_value=None))
     fake_supabase = _fake_supabase([_row("q1", 0.8)])
     monkeypatch.setattr(question_bank_service, "supabase", fake_supabase)

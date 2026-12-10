@@ -91,28 +91,13 @@ class Settings:
     PASSWORD_BREACH_TIMEOUT: float = float(os.getenv("PASSWORD_BREACH_TIMEOUT", "3"))
 
     # --- Soru Bankası / RAG ---
-    # `nvidia/nemotron-3-embed-1b` — build.nvidia.com kataloğunda canlı istekle
-    # doğrulanmış tek embedding modeli (bkz. backend/check_embedding_live.py;
-    # aynı anahtarla denenen diğer modellerin çoğu 404/410 veriyor — bkz.
-    # llm_service.py FREE_MODELS yorumundaki "sadece çalışanlar" prensibi).
-    QUESTION_BANK_EMBEDDING_MODEL: str = os.getenv("QUESTION_BANK_EMBEDDING_MODEL", "nvidia/nemotron-3-embed-1b")
-    # Bu benzerlik skorunun ALTINDAKİ eşleşmeler kullanılmaz — banka o rol/konu
-    # için henüz yeterince dolu değilse LLM'in tam-üretim akışına (get_next_question)
-    # sessizce düşülür (bkz. question_bank_service.py).
-    #
-    # NOT: 0.35 gibi "sezgisel" bir değer değil — `nvidia/nemotron-3-embed-1b`
-    # asimetrik (query vs passage) embedding ürettiği için mutlak cosine
-    # similarity değerleri, aynı-tipte (passage-passage) karşılaştırmadan çok
-    # daha DÜŞÜK bir aralıkta kalıyor (bkz. backend/check_embedding_live.py'deki
-    # sanity check 0.77 idi ama gerçek query→passage retrieval'de gerçek eşleşmeler
-    # bile 0.18-0.39 bandında). 0.22, ~20 soruluk seed setiyle canlı ölçülerek
-    # kalibre edildi: gerçek eşleşmeleri (Python 0.26, React 0.39, JS 0.30) geçirip
-    # alakasız alanları (ör. "Uzay Mühendisi" 0.16) elerken, ML gibi az örnekli
-    # konularda temkinli davranıp (0.21 -> eşik altı) tam-üretime düşmeyi tercih
-    # ediyor — yanlış konudan soru göstermektense generation'a düşmek daha güvenli.
-    # Banka büyüdükçe (her konu için daha fazla/çeşitli soru) içi-benzerlik artar,
-    # bu değer zamanla artırılabilir.
-    QUESTION_BANK_MIN_SIMILARITY: float = float(os.getenv("QUESTION_BANK_MIN_SIMILARITY", "0.22"))
+    # Anlamsal arama yalnızca yerel modelle (local_embedding_service) yapılır: API modeli
+    # nvidia/nemotron-3-embed-1b 2026-11-23'te kapatıldı.
+    # Bu benzerliğin ALTINDAKİ eşleşmeler kullanılmaz, o sorular LLM'e bırakılır. Değer yerel
+    # modele (e5) özgüdür; puanları dar ve yüksek bir aralıktadır. 259 soruluk bankada ölçüldü
+    # (2026-12-10): etiketi tanınmayan ilgili konuların en iyi eşleşmesi 0,834-0,867, alakasız
+    # konularınki (aşçılık, hukuk, roket...) en çok 0,823. Model değişirse yeniden ölçülmeli.
+    QUESTION_BANK_MIN_SIMILARITY: float = float(os.getenv("QUESTION_BANK_MIN_SIMILARITY", "0.83"))
     # Exposure control: sık seçilmiş sorular benzerlik sıralamasında hafifçe
     # cezalandırılır (adjusted = similarity - PENALTY * log1p(times_served)) —
     # amaç, banka küçükken bile aynı popüler sorunun her mülakatta tekrar

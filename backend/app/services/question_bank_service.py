@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Optional
 
 from app.core.config import settings
 from app.core.database import run, supabase
-from app.services.llm_service import llm_service
 from app.services.local_embedding_service import embed_text_local_if_ready
 from app.services.question_tags import interview_tags, related_tags
 
@@ -77,7 +76,7 @@ async def fetch_question_pool(
     # 2) Yedek: etiketle dolmadıysa (konu tanınmadı ya da banka o konuda yetersiz)
     #    semantik arama kalan yerleri doldurur. Etiketle dolduysa embedding çağrısı yapılmaz.
     if len(selected_rows) < size:
-        semantic = await _semantic_candidates(role, topic, difficulty, size, org_id, skills_hint)
+        semantic = await _semantic_candidates(topic, difficulty, size, org_id)
         used = {row["id"] for row in selected_rows}
         remaining = [row for row in semantic if row["id"] not in used]
         extra = await _pack_pool_with_family_chains(remaining, size - len(selected_rows), org_id)
@@ -157,40 +156,22 @@ def _rank_by_tags(
 
 
 async def _semantic_candidates(
-    role: str, topic: str, difficulty: Optional[str], size: int,
-    org_id: Optional[str], skills_hint: Optional[List[str]],
+    topic: str, difficulty: Optional[str], size: int, org_id: Optional[str],
 ) -> List[Dict[str, Any]]:
     """Embedding benzerliğiyle aday sorular (eşik + sık sorulma cezası uygulanmış).
     Best-effort: embedding ya da RPC başarısız olursa boş liste."""
-    # role+topic (+ difficulty) tek bir sorgu embedding'ine gömülür — role/topic
-    # serbest metin olduğu için SQL tarafında tam eşleşme değil, semantik
-    # benzerlik aranır (bkz. sql/001_question_bank.sql'deki match_questions).
-    query_text = f"{role} pozisyonu için {topic} konusunda teknik mülakat sorusu"
-    if skills_hint:
-        # Adayın CV'sindeki öne çıkan beceriler aramayı o yöne çeker.
-        query_text += f". Adayın becerileri: {', '.join(skills_hint[:8])}"
-
-    rpc_name = "match_questions"
+    # Yalnızca konu adı aranır: rol ve "mülakat sorusu" gibi kalıp sözler e5'te bütün sorgulara
+    # davranışsal soruları getiriyor, alakasız konuları ayırt edilemez yapıyordu (bkz.
+    # settings.QUESTION_BANK_MIN_SIMILARITY). Rol ve beceriler etiket aramasında kullanılır.
     try:
-        query_embedding = await llm_service.embed_text(query_text, input_type="query")
+        query_embedding = await asyncio.to_thread(embed_text_local_if_ready, topic)
     except Exception:
-        logger.warning(
-            "[question_bank_service] API embedding alınamadı (role=%s, topic=%s) — yerel modele düşülüyor.",
-            role, topic, exc_info=True,
-        )
-        try:
-            query_embedding = await asyncio.to_thread(embed_text_local_if_ready, query_text)
-            rpc_name = "match_questions_local"
-            if query_embedding is None:
-                # Model soğuk: mülakat başlangıcı ~75 sn yükleme beklemesin; bu sefer LLM üretir.
-                logger.warning("[question_bank_service] Yerel embedding modeli henüz yüklenmedi — semantik arama atlanıyor.")
-                return []
-        except Exception:
-            logger.warning(
-                "[question_bank_service] Yerel embedding fallback de başarısız (role=%s, topic=%s) — semantik arama atlanıyor.",
-                role, topic, exc_info=True,
-            )
-            return []
+        logger.warning("[question_bank_service] Embedding hesaplanamadı (topic=%s) — semantik arama atlanıyor.", topic, exc_info=True)
+        return []
+    if query_embedding is None:
+        # Model soğuk: mülakat başlangıcı ~75 sn yükleme beklemesin; bu sefer LLM üretir.
+        logger.warning("[question_bank_service] Embedding modeli henüz yüklenmedi — semantik arama atlanıyor.")
+        return []
 
     # Exposure-control ile yeniden sıralayabilmek için `size`'dan daha fazla aday çekilir.
     rpc_params: Dict[str, Any] = {
@@ -203,11 +184,11 @@ async def _semantic_candidates(
         rpc_params["filter_org_id"] = org_id
 
     try:
-        result = (await run(supabase.rpc(rpc_name, rpc_params)))
+        result = (await run(supabase.rpc("match_questions_local", rpc_params)))
     except Exception:
         logger.warning(
-            "[question_bank_service] %s RPC başarısız (role=%s, topic=%s) — semantik arama atlanıyor.",
-            rpc_name, role, topic, exc_info=True,
+            "[question_bank_service] match_questions_local RPC başarısız (topic=%s) — semantik arama atlanıyor.",
+            topic, exc_info=True,
         )
         return []
 

@@ -41,7 +41,16 @@ REQUIRED_SECTIONS = ("experience", "education", "skills")
 _YEAR_RANGE_RE = re.compile(
     r"(19|20)\d{2}(?:\s*[-–—/]\s*|\s+)((19|20)\d{2}|devam|present|halen|gunumuz|bugun|now|current)"
 )
-_QUANT_RE = re.compile(r"\d+\s?%|%\s?\d+|\d+\s?(?:x|k|m|bin|milyon|kullanici|users?|ms|sn|saat|gun|ay|kisi)\b")
+# fold() edilmiş metinde aranır. Sayılan şeyler (kullanıcı, test...) Türkçe ek alabilir: "5 kişilik",
+# "12 projede". Yıllar sayılmaz: "2019 - 2023 Projeler" ölçülebilir başarı değildir.
+_QUANT_RE = re.compile(
+    r"\d+\s?%|(?:%|\byuzde)\s?\d+"
+    r"|\d+\s?(?:x|k|m|bin|milyon|ms|sn)\b"
+    r"|(?<!\d)(?!(?:19[5-9]\d|20(?:0[1-9]|[1-4]\d))\b)\d+\+?[ \t]?(?:"
+    r"(?:saat|dakika|saniye|gun|hafta|kisi|kullanici|musteri|ogrenci|gelistirici|ekip|proje|test|istek|islem|kayit|"
+    r"sayfa|ekran|modul|servis|rapor|urun)(?:l[ae]r|lik|luk)?(?:[iu]|y[iu]|[dt][ae]n?|y?[ae]|n?[iu]n)?"
+    r"|ay(?:da|dan|lik)?|users?|customers?|people|projects?|tests?|requests?|hours?|days?|weeks?|months?)\b"
+)
 
 # Greenhouse 2,5 MB'tan büyük CV'yi ayrıştırmıyor (docs/research/MULAKAT_VE_ATS_ARASTIRMASI.md §4.2).
 MAX_PARSEABLE_BYTES = int(2.5 * 1024 * 1024)

@@ -11,7 +11,7 @@ ile aynı desen, ama her satıra `family_id` de ekleniyor).
 daha önce çalıştırılmış olmalı (question_bank.family_id kolonu mevcut olmalı).
 
 Çalıştırmak için (backend/ dizininden): `python scripts/seed_question_families.py`
-Gerçek embedding API çağrısı yapar (kota/kredi harcar) ve Supabase'e yazar.
+Vektörleri yerel modelle hesaplar (ilk çalıştırmada indirilir) ve Supabase'e yazar.
 """
 import asyncio
 import json
@@ -25,7 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # Betikler senkron çalışır: varsayılan istemci asenkron olduğundan .execute() beklenmeyen bir
 # coroutine döndürüp işi sessizce yapmıyordu (B geçişinden kalma hata).
 from app.core.database import sync_supabase as supabase
-from app.services.llm_service import llm_service
+from app.services.local_embedding_service import embed_text_local
 
 SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "question_bank_families_seed.json"
 
@@ -47,7 +47,7 @@ async def main():
         for variant in family["variants"]:
             i += 1
             try:
-                embedding = await llm_service.embed_text(variant["question_text"], input_type="passage")
+                embedding = embed_text_local(variant["question_text"], "passage")
                 record = {
                     "role": family["role"],
                     "topic": family["topic"],
@@ -55,7 +55,7 @@ async def main():
                     "question_text": variant["question_text"],
                     "tags": family.get("tags", []),
                     "family_id": family_id,
-                    "embedding": embedding,
+                    "embedding_local": embedding,
                 }
                 result = supabase.table("question_bank").insert(record).execute()
                 if result.data:
@@ -68,7 +68,6 @@ async def main():
         print()
 
     print(f"Tamamlandı: {inserted}/{total_variants} varyant başarıyla eklendi.")
-    await llm_service.client.close()
 
 
 if __name__ == "__main__":

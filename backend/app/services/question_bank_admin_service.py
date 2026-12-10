@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from app.core.database import run, aw, supabase
 from app.services.llm_service import llm_service
-from app.services.local_embedding_service import embed_text_local_if_ready
+from app.services.local_embedding_service import embed_text_local, embed_text_local_if_ready
 
 logger = logging.getLogger(__name__)
 
@@ -50,22 +50,34 @@ def _strip_embedding(row: Dict[str, Any]) -> Dict[str, Any]:
     return row
 
 
-async def _embed_local_best_effort(question_text: str) -> Optional[List[float]]:
-    """
-    Yerel fallback embedding'i hesaplar (bkz. local_embedding_service.py).
-    Best-effort: model henüz yüklenmemişse (yüklemeyi arka planda başlatır),
-    kurulmamışsa ya da hata verirse None döner — asıl yazma işlemini (API embedding'iyle) ASLA engellemez,
-    yalnızca o satır için `embedding_local` boş kalır (sonradan backfill
-    script'iyle doldurulabilir, bkz. scripts/backfill_local_embeddings.py).
-    """
+async def _embed_if_ready(question_text: str) -> Optional[List[float]]:
+    """Model bellekteyse vektörü hesaplar; soğuksa ya da hata verirse None döner. Soru ekleme ve
+    düzenleme modeli beklemez, boş kalan vektörü `_fill_embedding_later` tamamlar."""
     try:
         return await asyncio.to_thread(embed_text_local_if_ready, question_text, "passage")
     except Exception:
-        logger.warning(
-            "[question_bank_admin_service] Yerel embedding hesaplanamadı — embedding_local boş bırakılıyor.",
-            exc_info=True,
-        )
+        logger.warning("[question_bank_admin_service] Embedding hesaplanamadı — alan boş bırakılıyor.", exc_info=True)
         return None
+
+
+_background: set = set()  # asyncio görevlere zayıf referans tutar; bitene kadar burada saklanır
+
+
+async def _fill_embedding(question_id: str, question_text: str) -> None:
+    """Modelin yüklenmesini bekleyip vektörü yazar. Metin bu arada değiştiyse yazmaz. Sunucu o
+    sırada kapanırsa alan boş kalır: scripts/backfill_local_embeddings.py doldurur."""
+    try:
+        vector = await asyncio.to_thread(embed_text_local, question_text, "passage")
+        await run(supabase.table("question_bank").update({"embedding_local": vector})
+                  .eq("id", question_id).eq("question_text", question_text))
+    except Exception:
+        logger.warning("[question_bank_admin_service] Embedding sonradan yazılamadı (id=%s).", question_id, exc_info=True)
+
+
+def _fill_embedding_later(question_id: str, question_text: str) -> None:
+    task = asyncio.create_task(_fill_embedding(question_id, question_text))
+    _background.add(task)
+    task.add_done_callback(_background.discard)
 
 
 async def list_questions(org_id: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -95,13 +107,7 @@ async def create_question(
         (await aw(_assert_family_in_scope(family_id, org_id)))
     resolved_family_id = str(uuid.uuid4()) if new_family else family_id
 
-    # "passage" — bankaya kaydedilen soru metni olarak encode edilir (arama
-    # sorgusu değil), bkz. llm_service.embed_text ve question_bank_service.py.
-    embedding = await llm_service.embed_text(question_text, input_type="passage")
-    # Yerel fallback embedding'i HER yazımda hesaplanır (lazy değil) ki
-    # embedding_local her zaman API'nin ulaşılamadığı bir anda gerçek bir
-    # fallback olarak hazır olsun (bkz. question_bank_service.fetch_question_pool).
-    embedding_local = await _embed_local_best_effort(question_text)
+    embedding_local = await _embed_if_ready(question_text)
 
     record = {
         "role": role,
@@ -110,7 +116,6 @@ async def create_question(
         "question_text": question_text,
         "tags": tags,
         "family_id": resolved_family_id,
-        "embedding": embedding,
         "embedding_local": embedding_local,
     }
     if org_id:
@@ -120,6 +125,8 @@ async def create_question(
         raise RuntimeError("Soru eklenemedi")
 
     inserted_id = result.data[0]["id"]
+    if embedding_local is None:
+        _fill_embedding_later(inserted_id, question_text)
     full_row = (await run(supabase.table("question_bank").select(_SELECT_COLUMNS).eq("id", inserted_id)))
     return full_row.data[0] if full_row.data else _strip_embedding(result.data[0])
 
@@ -133,16 +140,14 @@ async def update_question(question_id: str, updates: Dict[str, Any], org_id: Opt
         raise ValueError("Güncellenecek alan yok")
 
     if "question_text" in record:
-        record["embedding"] = await llm_service.embed_text(record["question_text"], input_type="passage")
-        # Yerel embedding'i de tazele — best-effort: başarısız olursa mevcut
-        # embedding_local değerine dokunulmaz (None ile üzerine yazılmaz).
-        embedding_local = await _embed_local_best_effort(record["question_text"])
-        if embedding_local is not None:
-            record["embedding_local"] = embedding_local
+        # Eski metnin vektörü kalmasın: model soğuksa alan boşaltılır, arkadan doldurulur.
+        record["embedding_local"] = await _embed_if_ready(record["question_text"])
 
     result = (await run(_scope(supabase.table("question_bank").update(record).eq("id", question_id), org_id)))
     if not result.data:
         raise ValueError("Soru bulunamadı")
+    if "question_text" in record and record["embedding_local"] is None:
+        _fill_embedding_later(question_id, record["question_text"])
 
     full_row = (await run(supabase.table("question_bank").select(_SELECT_COLUMNS).eq("id", question_id)))
     return full_row.data[0] if full_row.data else _strip_embedding(result.data[0])

@@ -3,6 +3,7 @@ from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 
+from app.core.errors import user_message
 from app.api.dependencies.auth import get_current_user, oauth2_scheme
 from app.api.schemas.user import UserProfile
 from app.core.rate_limit import ai_rate_limit
@@ -32,7 +33,7 @@ async def send_feedback(
             request.headers.get("user-agent"), data or None,
         )
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except Exception:
         logger.exception("[feedback] Kaydedilemedi (user_id=%s)", current_user.id)
         raise HTTPException(status_code=503, detail="Geri bildirim şu an gönderilemedi. Biraz sonra tekrar deneyin.")

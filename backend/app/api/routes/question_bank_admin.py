@@ -1,8 +1,8 @@
-import logging
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from app.core.errors import hidden, user_message
 from app.api.dependencies.auth import oauth2_scheme, require_admin
 from app.core.rate_limit import ai_rate_limit
 from app.api.schemas.question_bank_admin import (
@@ -16,7 +16,6 @@ from app.api.schemas.question_bank_admin import (
 from app.api.schemas.user import UserProfile
 from app.services import question_bank_admin_service as admin_service
 
-logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -45,10 +44,9 @@ async def create_question(
             new_family=payload.new_family,
         )
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     except Exception as e:
-        logger.error("Soru eklenirken hata: %s", e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Soru eklenemedi: {e}")
+        raise HTTPException(status_code=500, detail=hidden(e, "Soru eklenemedi. Lütfen tekrar deneyin."))
 
 
 @router.patch("/questions/{question_id}", response_model=QuestionBankItem)
@@ -61,9 +59,9 @@ async def update_question(
     try:
         return await admin_service.update_question(question_id, payload.model_dump())
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e) or "Soru bulunamadı")
+        raise HTTPException(status_code=404, detail=user_message(e, "Soru bulunamadı"))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
 
 
 @router.delete("/questions/{question_id}")
@@ -75,7 +73,7 @@ async def delete_question(
     try:
         await admin_service.delete_question(question_id)
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     return {"status": "deleted"}
 
 
@@ -116,9 +114,9 @@ async def approve_candidate(
     try:
         return await admin_service.approve_candidate(candidate_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e) or "Öneri bulunamadı")
+        raise HTTPException(status_code=404, detail=user_message(e, "Öneri bulunamadı"))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
 
 
 @router.post("/candidates/{candidate_id}/reject")
@@ -130,5 +128,5 @@ async def reject_candidate(
     try:
         await admin_service.reject_candidate(candidate_id)
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     return {"status": "rejected"}

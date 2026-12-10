@@ -26,6 +26,15 @@ from app.services import analytics
 logger = logging.getLogger(__name__)
 
 RESTART_MESSAGE = "Sunucu yeniden başlatıldığı için analiz yarıda kaldı. Kaydı yeniden yükleyebilirsiniz."
+ANALYSIS_FAILED = "Video analizi tamamlanamadı. Mülakat puanlarınız cevaplarınıza göre hesaplandı."
+
+
+def public_error(error_message: str | None) -> str | None:
+    """Kayıtlı analiz hatasının kullanıcıya gösterilecek hali. Tablodaki ham metin
+    (ffmpeg çıktısı, dosya yolu, sağlayıcı hatası) yalnızca teşhis içindir."""
+    if not error_message or error_message == RESTART_MESSAGE:
+        return error_message
+    return ANALYSIS_FAILED
 
 _executor = ThreadPoolExecutor(max_workers=settings.ANALYSIS_MAX_CONCURRENCY, thread_name_prefix="analysis")
 _lock = threading.Lock()

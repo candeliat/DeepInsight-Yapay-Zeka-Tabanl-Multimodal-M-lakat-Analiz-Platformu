@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator
 
+from app.core.errors import user_message
 from app.api.dependencies.auth import get_current_user, oauth2_scheme, require_admin
 from app.api.schemas.user import UserProfile
 from app.services import organization_service
@@ -73,9 +74,9 @@ async def submit_post_interview_survey(
     try:
         await asyncio.to_thread(pilot.submit_post_interview, current_user.id, payload.interview_id, payload.answers, payload.comment)
     except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(status_code=403, detail=user_message(e))
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     return {"status": "saved"}
 
 
@@ -88,9 +89,9 @@ async def submit_sus_survey(
     try:
         score = await asyncio.to_thread(pilot.submit_sus, current_user.id, payload.answers)
     except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(status_code=403, detail=user_message(e))
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     return {"score": score, "grade": pilot.sus_grade(score)}
 
 

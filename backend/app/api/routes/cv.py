@@ -3,6 +3,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
+from app.core.errors import user_message
 from app.api.dependencies.auth import get_current_user, oauth2_scheme
 from app.core.rate_limit import ai_rate_limit
 from app.api.schemas.cv import ConsentStatus, CVAnalysis, CVDetail, CVItem
@@ -64,13 +65,13 @@ async def upload_cv(
     try:
         return await cv_service.create_cv(current_user.id, data, file.filename or "cv", org_id)
     except cv_service.ConsentRequired as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(status_code=403, detail=user_message(e))
     except cv_service.CVLimitReached as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=user_message(e))
     except ValueError as e:  # desteklenmeyen/okunamayan dosya
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
 
 
 @router.get("", response_model=List[CVItem])
@@ -103,7 +104,7 @@ async def analyze_my_cv(
     try:
         return await cv_analysis_service.analyze_cv(current_user.id, cv_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
 
 
 @router.get("/{cv_id}/analysis", response_model=CVAnalysis)
@@ -115,7 +116,7 @@ async def get_latest_analysis(
     try:
         analysis = await cv_analysis_service.latest_analysis(current_user.id, cv_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     if not analysis:
         raise HTTPException(status_code=404, detail="Bu CV için henüz analiz yapılmadı")
     return analysis

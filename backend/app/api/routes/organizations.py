@@ -5,6 +5,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
+from app.core.errors import user_message
 from app.core.database import aw
 from app.api.dependencies.auth import get_current_user, oauth2_scheme, require_admin, require_org_role
 from app.api.schemas.organization import (
@@ -74,9 +75,9 @@ async def create_organization(
     try:
         return await org_service.create_organization(payload.name, current_user.id, payload.admin_email)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
 
 
 @router.get("/me", response_model=List[MyOrganizationItem])
@@ -96,7 +97,7 @@ async def join_organization(
     try:
         return await org_service.join_by_invite_code(current_user.id, payload.invite_code)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
 
 
 # --- Öğrencinin kendisine gelen davetler (Faz 4C). /{org_id} rotalarından önce tanımlı. ---
@@ -122,7 +123,7 @@ async def respond_to_invite(
     try:
         return await groups.respond_to_invite(current_user.id, current_user.email, invite_id, decision == "accept")
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
 
 
 @router.get("/{org_id}", response_model=OrganizationDetail)
@@ -189,7 +190,7 @@ async def org_usage(
     try:
         return await org_usage_service.org_usage(org, month)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except Exception:
         logger.exception("[usage] Kullanım raporu okunamadı (org_id=%s)", org_id)
         raise HTTPException(status_code=503, detail="Kullanım raporu şu an hazırlanamıyor. Biraz sonra tekrar deneyin.")
@@ -252,9 +253,9 @@ async def member_progress(
     try:
         progress = insights.member_progress(memberships, user_id, data, await _rubric(org_id))
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except PermissionError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(status_code=403, detail=user_message(e))
     await org_service.log_audit(current_user.id, org_id, "member.view_progress", "user", user_id)
     return progress
 
@@ -270,7 +271,7 @@ async def update_my_sharing(
     try:
         return {"share_progress": await org_service.set_share_progress(org_id, current_user.id, payload.share_progress)}
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
 
 
 @router.patch("/{org_id}", response_model=OrganizationDetail)
@@ -286,7 +287,7 @@ async def update_organization(
             payload.rubric.model_dump() if payload.rubric else None, payload.clear_rubric,
         )
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
 
 
 @router.patch("/{org_id}/members/{user_id}", response_model=MemberItem)
@@ -300,9 +301,9 @@ async def update_member_role(
     try:
         return await org_service.update_member_role(current_user.id, org_id, user_id, payload.role)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except PermissionError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=user_message(e))
 
 
 @router.delete("/{org_id}/members/{user_id}")
@@ -315,9 +316,9 @@ async def remove_member(
     try:
         await org_service.remove_member(current_user.id, org_id, user_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except PermissionError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=user_message(e))
     return {"status": "removed"}
 
 
@@ -365,9 +366,9 @@ async def create_org_question(
             org_id=org_id,
         )
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     await org_service.log_audit(current_user.id, org_id, "question.create", "question", str(created.get("id")))
     return created
 
@@ -383,9 +384,9 @@ async def update_org_question(
     try:
         updated = await question_service.update_question(question_id, payload.model_dump(), org_id=org_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e) or "Soru bulunamadı")
+        raise HTTPException(status_code=404, detail=user_message(e, "Soru bulunamadı"))
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     await org_service.log_audit(current_user.id, org_id, "question.update", "question", question_id)
     return updated
 
@@ -400,7 +401,7 @@ async def delete_org_question(
     try:
         await question_service.delete_question(question_id, org_id=org_id)
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     await org_service.log_audit(current_user.id, org_id, "question.delete", "question", question_id)
     return {"status": "deleted"}
 
@@ -421,7 +422,7 @@ async def create_assignment(
     try:
         created = await assignment_service.create_assignment(current_user.id, org_id, payload.model_dump())
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     members = await org_service.list_members(org_id)
     try:
         org = await org_service.get_organization(org_id)
@@ -532,7 +533,7 @@ async def create_group(
     try:
         return await groups.create_group(current_user.id, org_id, payload.name)
     except ValueError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=user_message(e))
 
 
 @router.delete("/{org_id}/groups/{group_id}")
@@ -558,7 +559,7 @@ async def set_member_group(
     try:
         await groups.set_member_group(current_user.id, org_id, user_id, payload.group_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     return {"user_id": user_id, "group_id": payload.group_id}
 
 
@@ -596,7 +597,7 @@ async def bulk_invite(
             [e for e in member_emails if e],
         )
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
 
 
 @router.delete("/{org_id}/invites/{invite_id}")

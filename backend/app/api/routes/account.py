@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from app.core.errors import user_message
 from app.core.database import aw
 from app.api.dependencies.auth import fetch_user_profile, get_current_user, oauth2_scheme
 from app.api.schemas.user import UserProfile
@@ -80,5 +81,5 @@ async def delete_my_account(
     try:
         counts = await account_service.delete_account(current_user.id, current_user.email)
     except account_service.LastAdminError as e:
-        raise HTTPException(status_code=409, detail=str(e))
+        raise HTTPException(status_code=409, detail=user_message(e))
     return {"status": "deleted", "deleted": counts}

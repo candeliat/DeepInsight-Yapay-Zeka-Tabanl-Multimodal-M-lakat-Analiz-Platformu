@@ -1,0 +1,3 @@
+# Linux'ta okunan yayın dosyaları: Windows'ta CRLF'ye çevrilirse Hugging Face derlemesi
+# paket adlarını tanımıyor ("Unable to locate package ffmpeg").
+deploy/** text eol=lf

@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
           {sent ? (
             <div role="status" className="flex items-start gap-3 bg-success/10 text-success rounded-xl p-4 text-sm font-semibold">
               <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <span>Bu e-postayla kayıtlı bir hesap varsa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu (ve istenmeyen klasörünü) kontrol edin.</span>
+              <span>Bu e-postayla kayıtlı bir hesap varsa şifre yenileme bağlantısı gönderildi. Gelen kutunuzu (ve istenmeyen klasörünü) kontrol edin. E-posta gelmezse platform yöneticisine yazın; size bir bağlantı iletebilir.</span>
             </div>
           ) : (
             <form onSubmit={submit} className="space-y-5">

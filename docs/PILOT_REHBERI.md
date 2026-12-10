@@ -13,8 +13,9 @@ yapılacaklar ve katılımcılara gönderilecek metinler var. `[köşeli]` alanl
       oluşturun; ödev oluşturulur oluşturulmaz katılımcılara görünür.
 - [ ] Bir kişiyle prova yapıldı: kayıt, onam, ön ölçüm, anket. Provadan sonra onam geri çekildi.
 
-**Bilinen sınır:** Platform katılımcılara e-posta gönderemiyor. Kayıt için onay e-postası gerekmez, ama
-şifresini unutan kişi sıfırlama bağlantısı alamaz. Katılımcılardan şifrelerini kaydetmelerini isteyin.
+**Şifresini unutan katılımcı:** Platform katılımcılara e-posta gönderemiyor. Kişi size yazınca
+`Admin Paneli` → `Şifre sıfırlama` sekmesinde tek kullanımlık bir bağlantı üretip yalnızca ona gönderin.
+İsteğin gerçekten ondan geldiğinden emin olun.
 
 ## Takvim
 
@@ -34,8 +35,8 @@ yapılacaklar ve katılımcılara gönderilecek metinler var. `[köşeli]` alanl
 > çalışmamıza katılmanı isteriz. Haftada 2 kısa mülakat yapman yeterli; her biri yaklaşık 15 dakika.
 > Katılım gönüllü, istediğin zaman bırakabilirsin. Sonuçlar rapora adın olmadan girer.
 >
-> 1. https://deepinsight-demo.acdeliat.workers.dev adresinden kayıt ol ve şifreni kaydet (şifre
->    sıfırlama e-postası şu an çalışmıyor).
+> 1. https://deepinsight-demo.acdeliat.workers.dev adresinden kayıt ol. Şifreni unutursan bana yaz,
+>    sana sıfırlama bağlantısı göndereyim.
 > 2. Menüden **Pilot Çalışma**'yı aç, metni oku ve katılıyorsan onay ver.
 > 3. **Kurumlarım** sayfasında şu davet kodunu gir: **[kod]**
 > 4. **Ödevlerim** sayfasındaki **Ön ölçüm** mülakatını [tarih] tarihine kadar yap. Hazırlanmadan gir;

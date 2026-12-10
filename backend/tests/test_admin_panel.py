@@ -40,6 +40,7 @@ def test_non_admin_gets_403_on_every_admin_endpoint(as_role):
     c = as_role(None)
     for path in ("/api/v1/admin/overview", "/api/v1/admin/ai-usage", "/api/v1/admin/ai-inventory"):
         assert c.get(path).status_code == 403
+    assert c.post("/api/v1/admin/password-reset-link", json={"email": "a@example.com"}).status_code == 403
 
 
 def test_summarize_platform_by_feature_and_org():

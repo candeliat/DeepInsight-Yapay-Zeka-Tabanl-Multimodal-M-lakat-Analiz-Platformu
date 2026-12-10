@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { api } from "@/lib/api";
@@ -11,9 +11,10 @@ import { Input } from "@/components/ui/Input";
 /**
  * E-postadaki şifre yenileme bağlantısı buraya döner. Supabase kurtarma token'ını
  * URL'nin # kısmında verir (sunucuya gitmez); token backend'e iletilip yeni şifre belirlenir.
+ * Yöneticinin ürettiği bağlantı access_token yerine, form gönderilince harcanan token_hash taşır.
  */
 export default function ResetPasswordPage() {
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<{ access_token: string } | { token_hash: string } | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -21,12 +22,17 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Kod okununca adresten silinir; React efekti yeniden çalıştırırsa (geliştirme modu) "geçersiz" denmesin.
+  const linkRead = useRef(false);
   useEffect(() => {
+    if (linkRead.current) return;
+    linkRead.current = true;
     const hash = new URLSearchParams(window.location.hash.slice(1));
     const accessToken = hash.get("access_token");
-    if (accessToken && hash.get("type") === "recovery") {
+    const tokenHash = hash.get("token_hash");
+    if ((accessToken || tokenHash) && hash.get("type") === "recovery") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- window/URL yalnızca istemcide okunabilir (SSR ile hidrasyon uyumsuzluğu olmasın)
-      setToken(accessToken);
+      setToken(accessToken ? { access_token: accessToken } : { token_hash: tokenHash! });
       // Token'ı adres çubuğundan ve tarayıcı geçmişinden kaldır.
       window.history.replaceState(null, "", window.location.pathname);
     } else {
@@ -43,7 +49,7 @@ export default function ResetPasswordPage() {
     setSaving(true);
     setError(null);
     try {
-      await api.post("/api/v1/auth/reset-password", { access_token: token, new_password: password });
+      await api.post("/api/v1/auth/reset-password", { ...token, new_password: password });
       setDone(true);
     } catch (err) {
       const detail = (err as { response?: { data?: { detail?: unknown } } }).response?.data?.detail;

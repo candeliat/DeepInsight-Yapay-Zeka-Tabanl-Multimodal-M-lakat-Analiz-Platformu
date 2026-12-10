@@ -38,7 +38,7 @@ kaynak sahipliği (ör. kendi mülakatın, kendi CV'n) ayrıca servis katmanınd
 | POST | `/api/v1/auth/login` | Herkese açık | Login endpoint expecting a JSON body (for mobile/web clients). |
 | POST | `/api/v1/auth/refresh` | Herkese açık | Supabase refresh token kullanarak yeni bir access token döndürür. |
 | POST | `/api/v1/auth/register` | Herkese açık | Register a new user using Supabase Authentication. |
-| POST | `/api/v1/auth/reset-password` | Herkese açık | E-postadaki bağlantının verdiği kurtarma token'ıyla yeni şifre belirler. |
+| POST | `/api/v1/auth/reset-password` | Herkese açık | E-postadaki ya da yöneticinin ilettiği bağlantının kurtarma token'ıyla yeni şifre belirler. |
 
 ## CV
 
@@ -157,6 +157,7 @@ kaynak sahipliği (ör. kendi mülakatın, kendi CV'n) ayrıca servis katmanınd
 | GET | `/api/v1/admin/feedback` | Platform admini | Tüm geri bildirimler: gönderen (ad/e-posta), sayfa, platform, ekran görüntüsü (imzalı URL), durum. |
 | PATCH | `/api/v1/admin/feedback/{feedback_id}` | Platform admini | Durum (yeni/inceleniyor/planlandı/çözüldü/reddedildi) ve admin notu; denetim kaydına yazılır. |
 | GET | `/api/v1/admin/overview` | Platform admini | Platform geneli sayılar (kullanıcı, kurum, mülakat, CV, ilan). |
+| POST | `/api/v1/admin/password-reset-link` | Platform admini | Şifresini unutan kullanıcı için tek kullanımlık sıfırlama bağlantısı üretir; denetim kaydına yazılır. |
 
 ## Progress
 

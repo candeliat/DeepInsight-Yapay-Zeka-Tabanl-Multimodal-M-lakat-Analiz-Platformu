@@ -3,7 +3,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 from app.api.dependencies.auth import _TRANSIENT, get_current_user
 from datetime import datetime, timezone
 
@@ -151,8 +151,16 @@ class ForgotPasswordRequest(BaseModel):
 
 
 class ResetPasswordRequest(BaseModel):
-    access_token: str = Field(min_length=10, max_length=4096)
+    """Ya e-postadaki bağlantının access_token'ı ya da yöneticinin ürettiği bağlantının token_hash'i."""
+    access_token: str | None = Field(default=None, min_length=10, max_length=4096)
+    token_hash: str | None = Field(default=None, min_length=10, max_length=512)
     new_password: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def _exactly_one_token(self):
+        if bool(self.access_token) == bool(self.token_hash):
+            raise ValueError("Tek bir sıfırlama kodu gönderilmelidir.")
+        return self
 
 
 class ChangePasswordRequest(BaseModel):
@@ -176,18 +184,35 @@ def forgot_password(body: ForgotPasswordRequest):
     return {"message": "Bu e-postayla kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderildi."}
 
 
+def _redeem_recovery_hash(token_hash: str):
+    """Tek kullanımlık kodu harcar. Ayrı istemci: doğrulama, global istemciye kullanıcının oturumunu yazardı."""
+    from supabase import create_client
+    from app.core.config import settings
+    client = create_client(settings.SUPABASE_URL, settings.SUPABASE_KEY)
+    return client.auth.verify_otp({"token_hash": token_hash, "type": "recovery"}).user
+
+
 @router.post("/reset-password")
 async def reset_password(body: ResetPasswordRequest):
-    """E-postadaki bağlantının verdiği kurtarma token'ıyla yeni şifre belirler."""
+    """E-postadaki ya da yöneticinin ilettiği bağlantının kurtarma token'ıyla yeni şifre belirler."""
     if not supabase:
         raise HTTPException(status_code=500, detail="Database connection is not configured.")
+    if body.token_hash:
+        # Kod doğrulanınca harcanır: zayıf şifre yüzünden bağlantı boşa gitmesin diye önce şifre denetlenir.
+        await _reject_breached_password(body.new_password)
     try:
-        user = (await aw(supabase.auth.get_user(body.access_token))).user
+        if body.token_hash:
+            user = await asyncio.to_thread(_redeem_recovery_hash, body.token_hash)
+        else:
+            user = (await aw(supabase.auth.get_user(body.access_token))).user
+    except _TRANSIENT:
+        raise HTTPException(status_code=503, detail="Kimlik doğrulama servisine şu an ulaşılamıyor, lütfen tekrar deneyin.")
     except Exception:
         user = None
     if not user:
         raise HTTPException(status_code=401, detail="Bağlantının süresi dolmuş ya da geçersiz. Yeniden sıfırlama isteyin.")
-    await _reject_breached_password(body.new_password)
+    if body.access_token:
+        await _reject_breached_password(body.new_password)
     await aw(supabase.auth.admin.update_user_by_id(user.id, {"password": body.new_password}))
     return {"message": "Şifreniz güncellendi. Yeni şifrenizle giriş yapabilirsiniz."}
 

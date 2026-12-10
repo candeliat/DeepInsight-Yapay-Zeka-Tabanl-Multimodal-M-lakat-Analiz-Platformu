@@ -25,7 +25,7 @@ Yalnızca aşağıdaki şemaya uyan TEK bir JSON nesnesi döndür, başka hiçbi
 }}
 
 Kurallar:
-- Beceriler KISA adlar olsun (örn. "React", "PostgreSQL", "Docker", "İletişim becerisi"); cümle yazma.
+- Beceriler KISA adlar olsun (örn. "React", "PostgreSQL", "Docker", "İletişim becerisi"); cümle yazma. Teknoloji adına "tasarımı", "geliştirme", "bilgisi", "deneyimi" gibi sözcükler ekleme: "REST API tasarımı" değil "REST API".
 - İlanda olmayan bir şeyi UYDURMA; bilinmeyen alanları null veya boş liste yap.
 - Bir beceri hem zorunlu hem tercih listesinde olmasın.
 - İlan "X veya Y", "X ya da Y", "X, Y gibi bir araç", "X or Y" diyorsa, yani birini bilmek yetiyorsa, becerileri listelere ayrı ayrı yaz ve o grubu "skill_alternatives" içine aynı yazımla ekle. "X ve Y" ya da virgülle sıralanan beceriler alternatif DEĞİLDİR. Yoksa boş liste."""

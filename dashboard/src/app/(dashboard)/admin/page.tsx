@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Cpu, Loader2, ShieldCheck, Boxes, CircleAlert, CircleCheck, MessageSquareText } from "lucide-react";
+import { Cpu, Loader2, ShieldCheck, Boxes, CircleAlert, CircleCheck, KeyRound, MessageSquareText } from "lucide-react";
+import { PasswordResetTab } from "@/components/admin/PasswordResetTab";
 import { AdminFeedbackTab } from "@/components/feedback/AdminFeedbackTab";
 import { adminService, AdminOverview, AdminUsage, AiInventory } from "@/services/adminService";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -15,6 +16,7 @@ const TABS = [
   ["usage", "Yapay zekâ kullanımı", Cpu],
   ["inventory", "Yapay zekâ envanteri", Boxes],
   ["feedback", "Geri bildirimler", MessageSquareText],
+  ["password", "Şifre sıfırlama", KeyRound],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -394,7 +396,7 @@ export default function AdminPage() {
         <StatTile label="İlan" value={fmt(overview?.job_postings)} />
       </div>
 
-      <div className="flex gap-2 border-b border-border" role="tablist" aria-label="Admin bölümleri">
+      <div className="flex flex-wrap gap-2 border-b border-border" role="tablist" aria-label="Admin bölümleri">
         {TABS.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -410,7 +412,7 @@ export default function AdminPage() {
         ))}
       </div>
 
-      {tab === "usage" ? <UsageTab /> : tab === "inventory" ? <InventoryTab /> : <AdminFeedbackTab />}
+      {tab === "usage" ? <UsageTab /> : tab === "inventory" ? <InventoryTab /> : tab === "feedback" ? <AdminFeedbackTab /> : <PasswordResetTab />}
     </div>
   );
 }

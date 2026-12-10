@@ -14,8 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from app.core.config import settings
-from app.core.database import run, supabase
-from app.services import cover_letter_service, local_embedding_service, org_usage_service
+from app.core.database import aw, run, supabase
+from app.services import cover_letter_service, local_embedding_service, org_usage_service, organization_service
 from app.services.org_usage_service import PURPOSES, TR_TZ
 from app.services.llm_service import llm_service
 
@@ -232,3 +232,26 @@ def ai_inventory() -> Dict[str, Any]:
         ],
         "note": "Zincirdeki 'bu süreçte' sayıları backend açıldığından beri tutulur; kalıcı kullanım için Kullanım sekmesine bakın.",
     }
+
+
+async def password_reset_link(actor_id: str, email: str) -> str:
+    """
+    Kullanıcıya elden iletilecek şifre sıfırlama bağlantısı (e-posta gönderilmez).
+
+    Supabase'in action_link'i kullanılmaz: mesajlaşma uygulamaları önizleme için bağlantıyı açınca
+    tek kullanımlık kod harcanırdı. Kod, sunucuya gitmeyen # kısmında taşınır ve ancak kullanıcı
+    yeni şifresini kaydedince harcanır (bkz. auth.reset_password).
+    """
+    from supabase_auth.errors import AuthApiError
+
+    try:
+        response = await aw(supabase.auth.admin.generate_link({"type": "recovery", "email": email}))
+    except AuthApiError as e:
+        if e.status == 404 or e.code == "user_not_found":
+            raise LookupError(email) from None
+        raise
+    if (response.user.app_metadata or {}).get("role") == "admin":
+        # Bir yönetici, başka bir yöneticinin hesabını ele geçirememeli.
+        raise PermissionError("admin")
+    await organization_service.log_audit(actor_id, None, "admin.password_reset_link", "user", str(response.user.id))
+    return f"{settings.PASSWORD_RESET_REDIRECT}#token_hash={response.properties.hashed_token}&type=recovery"

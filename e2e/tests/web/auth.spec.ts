@@ -48,6 +48,20 @@ test('şifremi unuttum: istek gider ve hesap varlığını sızdırmayan mesaj g
   expect(api.callsTo('POST', '/api/v1/auth/forgot-password')[0].body).toEqual({ email: 'biri@example.com' });
 });
 
+for (const key of ['token_hash', 'access_token']) {
+  test(`şifre sıfırlama: ${key} taşıyan bağlantı formu açar, kod ancak gönderince kullanılır`, async ({ page, api }) => {
+    api.on('POST', '/api/v1/auth/reset-password', { json: { message: 'ok' } });
+    await page.goto(`/reset-password#${key}=kod-1234567890&type=recovery`);
+    await expect(page).toHaveURL(/\/reset-password$/); // kod adres çubuğundan silinir
+    expect(api.callsTo('POST', '/api/v1/auth/reset-password')).toHaveLength(0);
+    await page.getByLabel('Yeni şifre', { exact: true }).fill('Yeni-sifre-1');
+    await page.getByLabel('Yeni şifre (tekrar)').fill('Yeni-sifre-1');
+    await page.getByRole('button', { name: 'Şifreyi güncelle' }).click();
+    await expect(page.getByRole('status')).toContainText('Şifreniz güncellendi');
+    expect(api.callsTo('POST', '/api/v1/auth/reset-password')[0].body).toEqual({ [key]: 'kod-1234567890', new_password: 'Yeni-sifre-1' });
+  });
+}
+
 test('aydınlatma metni oturumsuz açılır', async ({ page }) => {
   await page.goto('/gizlilik');
   await expect(page).toHaveURL(/\/gizlilik/);

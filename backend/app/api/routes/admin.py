@@ -2,7 +2,7 @@ import logging
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from app.core.errors import user_message
 from app.api.dependencies.auth import oauth2_scheme, require_admin
@@ -48,6 +48,28 @@ async def admin_ai_usage(
     except Exception:
         logger.exception("[admin] Yapay zekâ kullanımı okunamadı")
         raise HTTPException(status_code=503, detail="Kullanım verisi şu an yüklenemiyor.")
+
+
+class PasswordResetLinkRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/password-reset-link")
+async def admin_password_reset_link(
+    payload: PasswordResetLinkRequest,
+    token: str = Depends(oauth2_scheme),
+    current_user: UserProfile = Depends(require_admin),
+):
+    """Şifresini unutan kullanıcı için tek kullanımlık sıfırlama bağlantısı üretir; denetim kaydına yazılır."""
+    try:
+        return {"link": await admin_service.password_reset_link(current_user.id, payload.email)}
+    except LookupError:
+        raise HTTPException(status_code=404, detail="Bu e-postayla kayıtlı bir hesap yok.")
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Yönetici hesapları için bağlantı üretilemez.")
+    except Exception:
+        logger.exception("[admin] Şifre sıfırlama bağlantısı üretilemedi")
+        raise HTTPException(status_code=503, detail="Bağlantı şu an üretilemiyor, biraz sonra tekrar deneyin.")
 
 
 class FeedbackUpdate(BaseModel):

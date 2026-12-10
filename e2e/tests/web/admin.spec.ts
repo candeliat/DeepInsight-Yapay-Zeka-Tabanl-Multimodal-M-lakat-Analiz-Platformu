@@ -104,6 +104,27 @@ test.describe('admin paneli', () => {
   });
 });
 
+test('şifre sıfırlama sekmesi bağlantı üretir; bilinmeyen e-postada hata gösterir', async ({ authedPage: page, api }) => {
+  api.state.user.app_metadata = { ...api.state.user.app_metadata, role: 'admin' } as typeof api.state.user.app_metadata;
+  api.on('GET', '/api/v1/admin/overview', { json: {} });
+  api.on('GET', '/api/v1/admin/ai-usage', { json: USAGE });
+  const link = 'http://localhost/reset-password#token_hash=abc&type=recovery';
+  api.on('POST', '/api/v1/admin/password-reset-link', ({ body }) =>
+    (body as { email: string }).email === 'aday@example.com' ? { json: { link } } : { status: 404, json: { detail: 'Bu e-postayla kayıtlı bir hesap yok.' } });
+
+  await page.goto('/admin');
+  await expect(page.getByText(/Son başarılı çağrı/)).toBeVisible();
+  await page.getByRole('tab', { name: 'Şifre sıfırlama' }).click();
+  await page.getByLabel('Kullanıcının e-postası').fill('aday@example.com');
+  await page.getByRole('button', { name: 'Bağlantı üret' }).click();
+  await expect(page.getByLabel('Sıfırlama bağlantısı', { exact: true })).toHaveValue(link);
+
+  await page.getByLabel('Kullanıcının e-postası').fill('yok@example.com');
+  await page.getByRole('button', { name: 'Bağlantı üret' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('kayıtlı bir hesap yok');
+  await expect(page.getByLabel('Sıfırlama bağlantısı', { exact: true })).toHaveCount(0);
+});
+
 test('admin olmayan kullanıcı menüde görmez, sayfada uyarı alır', async ({ authedPage: page, api }) => {
   await page.goto('/admin');
   await expect(page.getByRole('main').getByRole('alert')).toContainText('yalnızca platform yöneticileri');

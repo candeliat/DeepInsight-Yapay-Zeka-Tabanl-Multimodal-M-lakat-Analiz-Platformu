@@ -51,5 +51,6 @@ export const adminService = {
   /** Ay ya da gün aralığı (start/end YYYY-AA-GG, iki uç dahil). */
   usage: (period: { month?: string; start?: string; end?: string }) =>
     call<AdminUsage>(api.get("/api/v1/admin/ai-usage", { params: period })),
+  passwordResetLink: (email: string) => call<{ link: string }>(api.post("/api/v1/admin/password-reset-link", { email })),
   inventory: () => call<AiInventory>(api.get("/api/v1/admin/ai-inventory")),
 };

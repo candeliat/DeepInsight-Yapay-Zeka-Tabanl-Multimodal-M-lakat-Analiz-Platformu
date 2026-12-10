@@ -1,6 +1,7 @@
 # Space installs this file before copying application source; keep it self-contained.
 gradio==6.31.0
-spaces==0.51.3
+# Version is pinned by the Space platform itself; our own pin conflicts when it moves.
+spaces
 torch==2.9.1
 openai-whisper==20250625
 tensorflow==2.21.0

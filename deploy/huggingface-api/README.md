@@ -19,6 +19,6 @@ Anahtarlar yalnızca Space Secrets alanında saklanır. Kaynak deposuna `.env`, 
 yükleme dosyaları veya test hesabı bilgileri eklenmez. Tek API süreci ve tek analiz
 işçisi kullanılır; ücretsiz ZeroGPU sıra/kota sınırları geçerlidir.
 
-Şu anki analiz demo sınırı 20 saniye / 25 MiB'dir. Ana API'deki sahiplik, oturum ve
+Analiz sınırı 60 MiB'dir; kaydın ilk 10 dakikası incelenir. Ana API'deki sahiplik, oturum ve
 video onamı kontrolleri analiz çağrısından önce uygulanır. Tanılama ekranı yalnızca
 `DEMO_USERNAME` / `DEMO_PASSWORD` ile açılır; bu ayarlar uygulama kullanıcı girişi değildir.

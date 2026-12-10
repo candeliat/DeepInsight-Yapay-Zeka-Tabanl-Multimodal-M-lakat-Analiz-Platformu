@@ -69,7 +69,7 @@ def prepare_sample(file_path, language, consent, previous_state):
                    "--audio", str(audio), "--output", str(output)]
         if has_video:
             command.extend(["--video", str(media)])
-        completed = subprocess.run(command, capture_output=True, text=True, timeout=180)
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=300)
         if completed.returncode:
             if output.is_file():
                 failure = json.loads(output.read_text(encoding="utf-8"))
@@ -88,7 +88,12 @@ def prepare_sample(file_path, language, consent, previous_state):
         raise gr.Error(f"Analiz tamamlanamadı ({stage}: {type(error).__name__}). Space loglarını ve ZeroGPU kotasını kontrol edin.") from None
 
 
-@spaces.GPU(duration=15)
+def gpu_seconds(state):
+    """Reserve GPU time by recording length; a short answer must not consume the daily quota."""
+    return min(55, 15 + int((state or {}).get("duration", 0) / 15))
+
+
+@spaces.GPU(duration=gpu_seconds)
 def transcribe_prepared(state):
     # This decorated function is a Gradio event itself, so ZeroGPU sees the
     # short allocation instead of reserving the default duration for a wrapper.
@@ -122,7 +127,7 @@ def finish_sample(state):
         result = {
             "transcript": state["transcript"], "language": state["language"],
             "recording_seconds": state["duration"],
-            "speech_rate_wpm": AudioAnalyzer.calculate_speech_rate(state["transcript"], state["duration"]),
+            "speech_rate_wpm": AudioAnalyzer.calculate_speech_rate(state["transcript"], state["pauses"].get("speech_sec") or state["duration"]),
             "filler_words": AudioAnalyzer.count_filler_words(state["transcript"], state["language"]),
             "pauses": state["pauses"], "video_analysis": state["video_result"],
             "elapsed_seconds": round(time.monotonic() - state["started"], 2),
@@ -135,7 +140,7 @@ def finish_sample(state):
 
 with gr.Blocks(delete_cache=(300, 600)) as demo:
     gr.Markdown("# DeepInsight analiz denemesi\nKendi 5–10 saniyelik örnek kaydınızı kullanın. Sonuçlar veritabanına kaydedilmez.")
-    sample = gr.File(label="Ses veya video (en fazla 20 saniye / 25 MiB)", type="filepath",
+    sample = gr.File(label="Ses veya video (ilk 10 dakikası incelenir, en fazla 60 MiB)", type="filepath",
                      file_types=[".mp4", ".webm", ".mov", ".wav", ".mp3", ".m4a"])
     language = gr.Radio([("Türkçe", "tr"), ("English", "en")], value="tr", label="Konuşma dili")
     consent = gr.Checkbox(label="Kendi örnek kaydımın analiz edilmesini onaylıyorum.")

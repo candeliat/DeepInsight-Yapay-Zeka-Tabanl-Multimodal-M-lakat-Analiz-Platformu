@@ -487,7 +487,8 @@ class AudioAnalyzer:
             {
                 "pause_count": 5,
                 "total_silence_sec": 12.3,
-                "pause_durations": [1.8, 2.1, ...]
+                "pause_durations": [1.8, 2.1, ...],
+                "speech_sec": 48.5  # ilk sesten son sese, uzun sessizlikler hariç
             }
         """
         import librosa
@@ -514,6 +515,7 @@ class AudioAnalyzer:
             "pause_count": len(pause_durations),
             "total_silence_sec": total_silence,
             "pause_durations": pause_durations,
+            "speech_sec": round(max(0.0, (intervals[-1][1] - intervals[0][0]) / sr - total_silence), 2) if len(intervals) else 0.0,
         }
 
     @staticmethod
@@ -666,7 +668,8 @@ def run_full_analysis(
         # --- Konuşma Hızı ---
         speech_rate = AudioAnalyzer.calculate_speech_rate(
             transcript_result["text"],
-            transcript_result["duration"],
+            # Soruyu dinleme ve düşünme süresi konuşma hızını düşürmesin.
+            pause_result["speech_sec"] or transcript_result["duration"],
         )
 
         # --- Özgüven Skoru ---

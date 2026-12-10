@@ -36,7 +36,7 @@ class Settings:
     HF_ANALYSIS_URL: str = os.getenv("HF_ANALYSIS_URL", "")
     HF_ANALYSIS_USERNAME: str = os.getenv("HF_ANALYSIS_USERNAME", "")
     HF_ANALYSIS_PASSWORD: str = os.getenv("HF_ANALYSIS_PASSWORD", "")
-    HF_ANALYSIS_STAGE_TIMEOUT: float = float(os.getenv("HF_ANALYSIS_STAGE_TIMEOUT", "240"))
+    HF_ANALYSIS_STAGE_TIMEOUT: float = float(os.getenv("HF_ANALYSIS_STAGE_TIMEOUT", "420"))
     TEMP_UPLOAD_DIR: str = os.getenv("TEMP_UPLOAD_DIR", str(Path(__file__).resolve().parent.parent.parent / "temp_uploads"))
     ANALYSIS_FPS: int = int(os.getenv("ANALYSIS_FPS", "1"))
     # Aynı anda çalışan video analizi sayısı (her biri GB'larca bellek kullanır) ve sırada

@@ -81,7 +81,7 @@ def test_timeout_cancels_job_and_does_not_repeat_mutation(setup_remote):
     assert setup_remote.client.submit.call_count == 1
 
 
-@pytest.mark.parametrize("field,value", [("recording_seconds", 21), ("speech_rate_wpm", float("nan")), ("transcript", " ")])
+@pytest.mark.parametrize("field,value", [("recording_seconds", 700), ("speech_rate_wpm", float("nan")), ("transcript", " ")])
 def test_invalid_remote_measurements_rejected(setup_remote, field, value):
     setup_remote.payload[field] = value
     with pytest.raises(RuntimeError):

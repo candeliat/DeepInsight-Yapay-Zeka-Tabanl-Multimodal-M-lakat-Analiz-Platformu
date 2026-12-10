@@ -11,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
 
-MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+# deploy/huggingface/probe.py ile aynı sınırlar.
+MAX_UPLOAD_BYTES = 60 * 1024 * 1024
+MAX_SECONDS = 600
 
 
 class _OutputModel(BaseModel):
@@ -45,7 +47,7 @@ class _Video(_OutputModel):
 
 class _Analysis(_OutputModel):
     transcript: str = Field(min_length=1, max_length=30000)
-    recording_seconds: float = Field(gt=0, le=20)
+    recording_seconds: float = Field(gt=0, le=MAX_SECONDS + 1)
     speech_rate_wpm: float = Field(ge=0)
     filler_words: _Fillers
     pauses: _Pauses
@@ -64,7 +66,7 @@ def _wait_stage(client, name, *args):
 def analyze_recording(file_path: str, language: str = "tr") -> dict:
     path = Path(file_path)
     if not path.is_file() or not 0 < path.stat().st_size <= MAX_UPLOAD_BYTES:
-        raise ValueError("Hugging Face demo kaydı en fazla 25 MiB olabilir ve boş olamaz.")
+        raise ValueError("Hugging Face demo kaydı en fazla 60 MiB olabilir ve boş olamaz.")
     if language not in {"tr", "en"}:
         raise ValueError("Desteklenmeyen konuşma dili.")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", settings.HF_ANALYSIS_SPACE):
@@ -92,7 +94,7 @@ def analyze_recording(file_path: str, language: str = "tr") -> dict:
             raise ValueError("Empty transcript")
     except Exception:
         # Don't expose remote auth headers, server tracebacks or provider messages.
-        raise RuntimeError("Uzak analiz tamamlanamadı. Demo sınırı 20 saniye; Space durumunu ve kotasını kontrol edin.") from None
+        raise RuntimeError("Uzak analiz tamamlanamadı. Space durumunu ve kotasını kontrol edin.") from None
     finally:
         if client is not None:
             try:

@@ -655,11 +655,7 @@ async def abandon_interview(
     return {"status": "deleted"}
 
 
-def _transcription_failed() -> str:
-    message = "Ses çözümlenemedi. Tekrar deneyin ya da cevabınızı yazarak gönderin."
-    if settings.ANALYSIS_BACKEND == "huggingface":
-        message += " Demo sürümünde bir kayıt en fazla 20 saniye olabilir."
-    return message
+TRANSCRIPTION_FAILED = "Ses çözümlenemedi. Tekrar deneyin ya da cevabınızı yazarak gönderin."
 
 
 @router.post("/transcribe", dependencies=[Depends(ai_rate_limit)])
@@ -690,7 +686,7 @@ async def transcribe_audio_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=hidden(e, _transcription_failed()))
+        raise HTTPException(status_code=500, detail=hidden(e, TRANSCRIPTION_FAILED))
 
 @router.get("/me", response_model=List[InterviewSummary])
 async def get_my_interviews(

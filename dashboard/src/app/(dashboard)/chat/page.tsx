@@ -37,6 +37,8 @@ import { Textarea } from "@/components/ui/Textarea";
 import Link from "next/link";
 import { accountService, ConsentStatus } from "@/services/accountService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { pilotService, PilotStatus } from "@/services/pilotService";
+import { PostInterviewSurvey } from "@/components/pilot/PostInterviewSurvey";
 
 // Tarayıcı uyumluluğu için SpeechRecognition türleri (TypeScript'in DOM
 // kütüphanesinde yok; sadece bu sayfanın kullandığı kısım tanımlanır).
@@ -158,6 +160,11 @@ export default function InterviewRoomPage() {
   const [mediaError, setMediaError] = useState<string | null>(null);
   // Video analizi başarısız olur ya da zamanında bitmezse sonuç ekranında söylenir (sessizce eksik kalmasın).
   const [analysisNote, setAnalysisNote] = useState<string | null>(null);
+  const [pilot, setPilot] = useState<PilotStatus | null>(null);
+  useEffect(() => {
+    if (currentState !== "RESULTS") return;
+    pilotService.status().then(setPilot).catch(() => setPilot(null));
+  }, [currentState]);
   const [analyzingStatusText, setAnalyzingStatusText] = useState(
     "Yapay Zekamız mülakat performansını, göz temasını ve konuşma tonunu inceliyor. Lütfen ayrılmayın..."
   );
@@ -183,7 +190,11 @@ export default function InterviewRoomPage() {
   // ----------------------------------------------------------------------
   const setupCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        // Yüz ölçümleri için yeterli; daha büyük görüntü yalnızca yüklemeyi ve analizi uzatır.
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } },
+        audio: true,
+      });
       streamRef.current = stream;
       setMediaError(null);
       // videoRef.current burada null olabilir (henüz render edilmediği için),
@@ -227,7 +238,7 @@ export default function InterviewRoomPage() {
     }
 
     try {
-      const recorder = new MediaRecorder(streamRef.current, options);
+      const recorder = new MediaRecorder(streamRef.current, { ...options, videoBitsPerSecond: 400_000, audioBitsPerSecond: 48_000 });
       recorder.ondataavailable = (event) => {
         if (event.data && event.data.size > 0) {
           recordedChunksRef.current.push(event.data);
@@ -241,6 +252,29 @@ export default function InterviewRoomPage() {
     }
   };
 
+  // Yalnızca adayın sırası kaydedilir: soru okunurken ve yanıt beklenirken geçen süre konuşma hızı,
+  // duraksama ve dolayısıyla özgüven ölçümünü bozuyordu.
+  const pauseRecording = () => {
+    if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.pause();
+  };
+  const resumeRecording = () => {
+    if (mediaRecorderRef.current?.state === "paused") mediaRecorderRef.current.resume();
+  };
+  // Okunan son metin; iptal edilen eski okumanın "bitti" olayı kaydı yanlışlıkla başlatmasın.
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speechTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stopSpeaking = () => {
+    utteranceRef.current = null;
+    if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    setSpokenWordIndex(-1);
+  };
+  // Aday konuşmaya ya da yazmaya başladı: soru okunuyorsa susar, kayıt sürer.
+  const beginAnswer = () => {
+    if (utteranceRef.current) stopSpeaking();
+    resumeRecording();
+  };
+
   // ----------------------------------------------------------------------
   // SPEECH RECOGNITION (SESİ METNE ÇEVİRME)
   // ----------------------------------------------------------------------
@@ -248,7 +282,7 @@ export default function InterviewRoomPage() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRecognition) {
       const recognition = new SpeechRecognition();
-      recognition.continuous = false;
+      recognition.continuous = true; // cümle arasındaki duraksamada dinleme kapanmasın
       recognition.interimResults = true;
       recognition.lang = "tr-TR";
 
@@ -282,6 +316,7 @@ export default function InterviewRoomPage() {
       recognitionRef.current?.stop();
       setIsListening(false);
     } else {
+      beginAnswer();
       if (recognitionRef.current) recognitionRef.current.lang = speechLangRef.current;
       recognitionRef.current?.start();
       setIsListening(true);
@@ -292,10 +327,11 @@ export default function InterviewRoomPage() {
   // TEXT TO SPEECH (METNİ SESE ÇEVİRME)
   // ----------------------------------------------------------------------
   const speakText = useCallback((text: string) => {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      setSpokenWordIndex(-1);
-
+    pauseRecording();
+    stopSpeaking();
+    if (!("speechSynthesis" in window)) {
+      resumeRecording();
+    } else {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = speechLangRef.current;
       utterance.rate = 1.0;
@@ -307,9 +343,18 @@ export default function InterviewRoomPage() {
         }
       };
 
-      utterance.onend = () => {
+      const finished = () => {
+        if (utteranceRef.current !== utterance) return;
+        utteranceRef.current = null;
+        if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
         setSpokenWordIndex(-1);
+        resumeRecording();
       };
+      utterance.onend = finished;
+      utterance.onerror = finished;
+      utteranceRef.current = utterance;
+      // Bazı tarayıcılar uzun metinde ya da ses yokken "bitti" olayını hiç göndermiyor.
+      speechTimerRef.current = setTimeout(finished, 3000 + text.length * 90);
 
       window.speechSynthesis.speak(utterance);
     }
@@ -341,6 +386,7 @@ export default function InterviewRoomPage() {
   useEffect(() => {
     return () => {
       stopCamera();
+      if (speechTimerRef.current) clearTimeout(speechTimerRef.current);
       if ("speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -397,7 +443,7 @@ export default function InterviewRoomPage() {
   // AI Analiz Durumu Sorgulama (Polling)
   const pollAnalysisStatus = (id: string, initialEvaluation: EvaluationData | null) => {
     let attempts = 0;
-    const maxAttempts = 120; // maks 5 dakika
+    const maxAttempts = 240; // maks 10 dakika
 
     // Interval id'sini bir ref'te tutuyoruz ki component unmount olursa
     // (kullanıcı ANALYZING ekranındayken başka sayfaya geçerse) yukarıdaki
@@ -472,6 +518,12 @@ export default function InterviewRoomPage() {
       mediaRecorderRef.current.onstop = async () => {
         const mimeType = mediaRecorderRef.current?.mimeType || "video/webm";
         const blob = new Blob(recordedChunksRef.current, { type: mimeType });
+        if (!blob.size) {
+          setAnalysisNote("Kayıtta cevabınız yok; göz teması ve konuşma ölçümleri bu mülakatta yapılmadı.");
+          setEvaluation(evaluationData);
+          setCurrentState("RESULTS");
+          return;
+        }
 
         try {
           setAnalyzingStatusText("Mülakat kaydınız analiz sunucusuna aktarılıyor...");
@@ -481,6 +533,7 @@ export default function InterviewRoomPage() {
           pollAnalysisStatus(interviewId, evaluationData);
         } catch (uploadError) {
           console.error("Kayıt yüklenemedi, düz değerlendirme ekranına geçiliyor:", uploadError);
+          setAnalysisNote("Kaydınız yüklenemedi; göz teması ve konuşma ölçümleri bu mülakatta yok. Skorlarınız cevaplarınıza göre hesaplandı.");
           setEvaluation(evaluationData);
           setCurrentState("RESULTS");
         }
@@ -496,10 +549,8 @@ export default function InterviewRoomPage() {
 
   // Konuşma sentezi ve ses tanıma, cevap gönderilirken/mülakat biterken susturulur.
   const silenceVoice = () => {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      setSpokenWordIndex(-1);
-    }
+    pauseRecording();
+    stopSpeaking();
     if (isListening && recognitionRef.current) {
       recognitionRef.current.stop();
       setIsListening(false);
@@ -528,6 +579,7 @@ export default function InterviewRoomPage() {
       },
       // Cevap kaybolmasın: kutuya geri konur, soru da eski haline döner.
       restore: (streamed) => {
+        resumeRecording();
         setUserAnswer(currentAnswer);
         if (!streamed) setCurrentQuestion(previousQuestion);
       },
@@ -859,7 +911,10 @@ export default function InterviewRoomPage() {
             <div className="relative flex-1">
               <Textarea
                 value={userAnswer}
-                onChange={(e) => setUserAnswer(e.target.value)}
+                onChange={(e) => {
+                  beginAnswer();
+                  setUserAnswer(e.target.value);
+                }}
                 placeholder={isListening ? "Dinleniyor..." : "Cevabınızı buraya yazın veya sesli yanıtlayın..."}
                 className={`min-h-[56px] max-h-32 text-[15px] ${isListening ? 'ring-2 ring-destructive/50 border-destructive/50' : ''}`}
                 rows={1}
@@ -1033,6 +1088,12 @@ export default function InterviewRoomPage() {
               {evaluation.feedback}
             </p>
           </div>
+
+          {pilot?.consent && (
+            <div className="mt-6">
+              <PostInterviewSurvey interviewId={interviewId} items={pilot.post_items} />
+            </div>
+          )}
 
           <div className="mt-8 flex flex-col sm:flex-row justify-center items-center gap-4">
             <Button variant="outline" onClick={() => setCurrentState("SETUP")} className="w-full sm:w-auto">

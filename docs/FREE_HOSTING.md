@@ -95,7 +95,7 @@ oturum değerlerini yazdırmaz. Kontrol çıktıları Git dışında `.artifacts
 
 ## Demo sınırları ve sonraki işler
 
-Analiz kaydı en fazla **20 saniye / 25 MiB** olabilir; uzun kayıtlar reddedilir.
+Analiz kaydı en fazla **60 MiB** olabilir; uzun kayıtların ilk **10 dakikası** incelenir.
 ZeroGPU sıra, günlük GPU süresi ve çağrı sınırlarına tabidir. Bu yayın öğretmene
 demo içindir; ayrı geliştirme/prod veritabanları ve yayınları henüz kurulmadı.
 

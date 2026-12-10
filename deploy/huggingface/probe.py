@@ -3,15 +3,16 @@
 No model downloads, database, Gradio or CUDA imports in this module.
 """
 import json
-import math
 import os
 import re
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 
-MAX_BYTES = 25 * 1024 * 1024
-MAX_SECONDS = 20
+MAX_BYTES = 60 * 1024 * 1024
+# Longer recordings are analysed up to this point instead of being rejected.
+MAX_SECONDS = 600
 EXTENSIONS = {".mp4", ".webm", ".mov", ".wav", ".mp3", ".m4a"}
 FORMATS = {"mov", "mp4", "m4a", "3gp", "3g2", "mj2", "matroska", "webm", "wav", "mp3"}
 
@@ -27,7 +28,7 @@ def validate_upload(file_path, consent, language):
     if not path.is_file() or path.suffix.lower() not in EXTENSIONS:
         raise ValueError("MP4, WebM, MOV, WAV, MP3 veya M4A dosyası yükleyin.")
     if not 0 < path.stat().st_size <= MAX_BYTES:
-        raise ValueError("Dosya boş olamaz ve 25 MiB sınırını aşamaz.")
+        raise ValueError("Dosya boş olamaz ve 60 MiB sınırını aşamaz.")
     return path
 
 
@@ -36,16 +37,16 @@ def check_metadata(metadata):
     names = set(media_format.get("format_name", "").split(","))
     if not names or not names <= FORMATS:
         raise ValueError("Desteklenmeyen dosya içeriği.")
-    try:
-        duration = float(media_format.get("duration", "nan"))
-    except (ValueError, TypeError):
-        duration = float("nan")
-    if not math.isfinite(duration) or not 0 < duration <= MAX_SECONDS:
-        raise ValueError("Süresi okunabilen, en fazla 20 saniyelik bir kayıt kullanın (tercihen MP4/WAV).")
     streams = metadata.get("streams", [])
     if not any(stream.get("codec_type") == "audio" for stream in streams):
         raise ValueError("Kayıtta ses kanalı bulunamadı.")
-    return duration, any(stream.get("codec_type") == "video" for stream in streams)
+    return any(stream.get("codec_type") == "video" for stream in streams)
+
+
+def wav_seconds(path):
+    """Browser (MediaRecorder) WebM files carry no duration, so measure the decoded audio."""
+    with wave.open(str(path), "rb") as audio:
+        return audio.getnframes() / audio.getframerate()
 
 
 def prepare_media(source, work_dir):
@@ -56,13 +57,16 @@ def prepare_media(source, work_dir):
         "ffprobe", "-v", "error", "-protocol_whitelist", "file,pipe",
         "-show_format", "-show_streams", "-of", "json", str(target),
     ], capture_output=True, text=True, check=True, timeout=15)
-    duration, has_video = check_metadata(json.loads(process.stdout))
+    has_video = check_metadata(json.loads(process.stdout))
     audio = Path(work_dir) / "decoded.wav"
     subprocess.run([
         "ffmpeg", "-nostdin", "-v", "error", "-y",
         "-protocol_whitelist", "file,pipe", "-i", str(target),
         "-t", str(MAX_SECONDS), "-vn", "-ac", "1", "-ar", "16000", str(audio),
-    ], capture_output=True, check=True, timeout=30)
+    ], capture_output=True, check=True, timeout=120)
+    duration = wav_seconds(audio)
+    if duration <= 0:
+        raise ValueError("Kayıtta ses bulunamadı.")
     return target, audio, duration, has_video
 
 

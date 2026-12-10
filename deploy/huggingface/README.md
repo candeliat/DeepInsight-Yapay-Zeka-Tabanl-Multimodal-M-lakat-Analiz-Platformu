@@ -24,7 +24,7 @@ Supabase'e bağlanmaz, mülakat kaydı yazmaz. Canlı ZeroGPU testi henüz yapı
    deposunun köküne yükleyin. ZIP'in kendisini veya tüm proje klasörünü yüklemeyin.
 4. Build tamamlanınca App sekmesinde belirlediğiniz kullanıcı/şifreyle giriş yapın.
 5. Önce kendinize ait, konuşma ve görünen yüz içeren **5–10 saniyelik MP4** deneyin.
-   Ses için kısa WAV da kullanılabilir. Üst sınır 20 saniye / 25 MiB.
+   Ses için kısa WAV da kullanılabilir. Üst sınır 60 MiB; kaydın ilk 10 dakikası incelenir.
 
 GPU yalnızca Whisper transkripsiyonu için ayrılır. DeepFace/TensorFlow ve MediaPipe
 CPU üzerinde çalışır. İlk açılışta model indirmeleri beklenir. GPU sırası/kotası,

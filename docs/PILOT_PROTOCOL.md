@@ -1,5 +1,7 @@
 # Pilot çalışma protokolü
 
+Uygulama adımları ve katılımcı metinleri: [PILOT_REHBERI.md](PILOT_REHBERI.md).
+
 Taslak protokoldür. Üniversite etik kurulu ya da danışman onayına göre uyarlanmalıdır.
 
 ## Amaç ve araştırma soruları
@@ -39,7 +41,8 @@ listesi (geri bildirimsiz), diğerine platformu vermek.
 ## Ölçümler
 
 - **Birincil:** mülakat genel skoru (teknik, özgüven, iletişim ortalaması; 0–100), ilk ve
-  son mülakat. Duyarlılık analizi olarak en az 4 mülakatı olanlarda ilk 2 / son 2 ortalaması.
+  son mülakat. Özgüven, görüntülü mülakatlarda da cevap metninden alınır; böylece bütün
+  mülakatlar aynı yöntemle puanlanır. Duyarlılık analizi olarak en az 4 mülakatı olanlarda ilk 2 / son 2 ortalaması.
 - **İkincil:** SUS (0–100; 68 ortalama kabul edilir), mülakat sonrası anket maddeleri (1–5).
 - **Ölçüm aracının güvenilirliği:** LLM değerlendiricinin test-tekrar güvenilirliği ayrıca
   ölçülmüştür (ICC(2,1) = 0,968; bkz. [evaluation/README.md](evaluation/README.md)).

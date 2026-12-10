@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List, Dict, Any, Literal
+from app.core.errors import hidden, user_message
 from app.core.config import settings
 from app.services.llm_service import LLMUnavailable, bind_usage_context, llm_service
 from app.services import question_bank_service, organization_service, cv_service, cv_analysis_service, job_service, skill_matching, assignment_service, star_service, practice_service
@@ -234,6 +235,8 @@ def _evaluation_reference(interview: Dict[str, Any], questions_asked: int) -> Li
     ]
 
 
+UNEXPECTED_ERROR = "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin."
+
 # Değerlendirme yapılamadığında (tüm modeller başarısız) mülakat 0 puanla kapatılmaz;
 # 'ongoing'e geri alınır, cevaplar kayıtlı kalır, istemci /finish ile tekrar dener.
 EVALUATION_FAILED = (
@@ -286,7 +289,7 @@ async def start_interview(
             try:
                 await organization_service.check_interview_quota(request.org_id)
             except organization_service.QuotaExceededError as e:
-                raise HTTPException(status_code=429, detail=str(e))
+                raise HTTPException(status_code=429, detail=user_message(e))
 
         cv = None
         job = None
@@ -371,13 +374,9 @@ async def start_interview(
     except HTTPException:
         raise
     except RuntimeError as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=hidden(e, "Mülakat başlatılamadı. Lütfen tekrar deneyin."))
 
 
 def _sse(event: str, data: Any) -> str:
@@ -544,7 +543,7 @@ async def chat_with_ai_stream(
                 if partial_text:
                     await save_message(request.interview_id, role="model", content=partial_text, token=token)
                 logger.error("[chat/stream] Akış yarıda kesildi (interview_id=%s): %s", request.interview_id, e)
-                yield _sse("error", {"detail": str(e), "partial_saved": bool(partial_text)})
+                yield _sse("error", {"detail": user_message(e), "partial_saved": bool(partial_text)})
                 return
 
             full_text = "".join(full_parts)
@@ -553,7 +552,7 @@ async def chat_with_ai_stream(
 
         except Exception as e:
             logger.error("[chat/stream] Beklenmeyen hata (interview_id=%s): %s", request.interview_id, e, exc_info=True)
-            yield _sse("error", {"detail": f"Bir hata oluştu: {str(e)}", "partial_saved": False})
+            yield _sse("error", {"detail": hidden(e, UNEXPECTED_ERROR), "partial_saved": False})
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -634,9 +633,9 @@ async def finish_interview_early(
     except LLMUnavailable:
         raise HTTPException(status_code=503, detail=EVALUATION_FAILED)
     except RuntimeError as e:
-        raise HTTPException(status_code=503, detail=str(e))
+        raise HTTPException(status_code=503, detail=user_message(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Bir hata oluştu: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, UNEXPECTED_ERROR))
 
 
 @router.delete("/{interview_id}")
@@ -654,6 +653,13 @@ async def abandon_interview(
         raise HTTPException(status_code=409, detail="Tamamlanmış mülakatlar silinemez.")
     await delete_ongoing_interview(interview_id)
     return {"status": "deleted"}
+
+
+def _transcription_failed() -> str:
+    message = "Ses çözümlenemedi. Tekrar deneyin ya da cevabınızı yazarak gönderin."
+    if settings.ANALYSIS_BACKEND == "huggingface":
+        message += " Demo sürümünde bir kayıt en fazla 20 saniye olabilir."
+    return message
 
 
 @router.post("/transcribe", dependencies=[Depends(ai_rate_limit)])
@@ -684,7 +690,7 @@ async def transcribe_audio_endpoint(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Ses çözümlenirken hata oluştu: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, _transcription_failed()))
 
 @router.get("/me", response_model=List[InterviewSummary])
 async def get_my_interviews(
@@ -726,7 +732,7 @@ async def get_my_interviews(
                 inv["average_score"] = None
         return interviews
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Bir hata oluştu: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, UNEXPECTED_ERROR))
 
 @router.get("/{interview_id}", response_model=InterviewDetail)
 async def get_interview_detail(
@@ -765,4 +771,4 @@ async def get_interview_detail(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Bir hata oluştu: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, UNEXPECTED_ERROR))

@@ -12,6 +12,7 @@ import logging
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
+from app.core.errors import hidden
 from app.api.dependencies.auth import get_current_user, oauth2_scheme
 from app.core.rate_limit import ai_rate_limit
 from app.api.schemas.user import UserProfile
@@ -131,8 +132,7 @@ async def start_analysis(
     except HTTPException:
         raise
     except Exception as e:
-        logger.error("Dosya kaydetme hatası: %s", e)
-        raise HTTPException(status_code=500, detail=f"Dosya kaydedilemedi: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, "Dosya kaydedilemedi. Lütfen tekrar deneyin."))
 
     # --- Kuyruğa ekle ---
     try:
@@ -190,12 +190,12 @@ async def get_analysis_status(
         return AnalyticsStatusResponse(
             interview_id=row["interview_id"],
             analysis_status=row["analysis_status"],
-            error_message=row.get("error_message"),
+            error_message=analysis_queue.public_error(row.get("error_message")),
             queue_position=analysis_queue.position(interview_id) if row["analysis_status"] == "queued" else None,
         )
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Durum sorgulama hatası: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, "Analiz durumu alınamadı. Lütfen tekrar deneyin."))
 
 
 @router.get("/results/{interview_id}", response_model=AnalyticsResponse)
@@ -244,7 +244,7 @@ async def get_analysis_results(
         if row["analysis_status"] == "failed":
             raise HTTPException(
                 status_code=422,
-                detail=f"Analiz başarısız oldu: {row.get('error_message', 'Bilinmeyen hata')}",
+                detail=analysis_queue.public_error(row.get("error_message")) or analysis_queue.ANALYSIS_FAILED,
             )
 
         return AnalyticsResponse(
@@ -259,10 +259,10 @@ async def get_analysis_results(
             emotion_distribution=row.get("emotion_distribution", {}),
             transcript=row.get("transcript", ""),
             analysis_status=row.get("analysis_status", "unknown"),
-            error_message=row.get("error_message"),
+            error_message=analysis_queue.public_error(row.get("error_message")),
         )
 
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Sonuç sorgulama hatası: {str(e)}")
+        raise HTTPException(status_code=500, detail=hidden(e, "Analiz sonucu alınamadı. Lütfen tekrar deneyin."))

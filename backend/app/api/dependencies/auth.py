@@ -187,9 +187,10 @@ async def _resolve_user(token: str) -> UserProfile:
             detail=f"Kimlik doğrulama servisine şu an ulaşılamıyor, lütfen tekrar deneyin. ({type(e).__name__})",
         )
     except Exception as e:
+        logger.warning("Token doğrulanamadı: %s: %s", type(e).__name__, e)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Could not validate credentials: {str(e)}",
+            detail="Oturum doğrulanamadı. Lütfen yeniden giriş yapın.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 

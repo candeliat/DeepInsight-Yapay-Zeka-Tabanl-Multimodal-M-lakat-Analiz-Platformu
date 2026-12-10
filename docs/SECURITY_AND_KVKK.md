@@ -106,6 +106,5 @@ silme. Yazılamazsa asıl işlemi engellemez (best-effort).
 
 - Dashboard token'ı httpOnly olmayan cookie'de tutar (XSS durumunda okunabilir); üretimde
   httpOnly oturum çerezine geçilmesi önerilir.
-- Bazı 500 hataları iç hata metnini istemciye döndürür; üretimde genel mesaja çevrilmeli.
 - Sızdırılmış şifre kontrolü backend'de yapılır; Supabase Auth'a doğrudan (backend'i atlayarak)
   yapılan kayıtlarda çalışmaz. Pro plana geçilirse panelden de açılmalıdır.

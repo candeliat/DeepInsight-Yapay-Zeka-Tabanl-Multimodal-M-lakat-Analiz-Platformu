@@ -3,6 +3,7 @@ from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from app.core.errors import user_message
 from app.api.dependencies.auth import get_current_user, oauth2_scheme
 from app.core.rate_limit import ai_rate_limit
 from app.api.schemas.job import CoverLetter, CoverLetterRequest, JobCreate, JobDetail, JobItem, JobMatch, MatchRequest
@@ -23,7 +24,7 @@ async def create_job(
     try:
         return await job_service.create_job(current_user.id, payload.text, payload.title, payload.company)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except RuntimeError:
         raise HTTPException(status_code=503, detail="İlan şu an analiz edilemedi, lütfen biraz sonra tekrar deneyin.")
 
@@ -70,9 +71,9 @@ async def match_job(
     try:
         return await job_service.match_job_with_cv(current_user.id, job_id, payload.cv_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except PermissionError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
 
 
 @router.post("/{job_id}/cover-letter", response_model=CoverLetter, dependencies=[Depends(ai_rate_limit)])
@@ -88,9 +89,9 @@ async def cover_letter(
             current_user.id, job_id, payload.cv_id, payload.language, payload.tone, payload.note,
         )
     except LookupError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     except PermissionError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except Exception:
         logger.exception("[cover_letter] Ön yazı üretilemedi (job_id=%s)", job_id)
         raise HTTPException(status_code=503, detail="Ön yazı şu an hazırlanamadı. Biraz sonra tekrar deneyin.")
@@ -106,7 +107,7 @@ async def get_latest_match(
     try:
         match = await job_service.latest_match(current_user.id, job_id, cv_id)
     except ValueError as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=user_message(e))
     if not match:
         raise HTTPException(status_code=404, detail="Bu ilan ve CV için henüz eşleştirme yapılmadı")
     return match

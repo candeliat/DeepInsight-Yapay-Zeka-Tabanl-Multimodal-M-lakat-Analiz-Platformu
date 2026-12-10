@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List
 
 from app.core.database import run, aw, supabase
-from app.services import cv_service, feedback_service, organization_service
+from app.services import analysis_queue, cv_service, feedback_service, organization_service
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +69,10 @@ async def export_user_data(user_id: str, email: str, profile: Dict[str, Any]) ->
     by_interview: Dict[str, List[Dict[str, Any]]] = {}
     for m in sorted(messages, key=lambda m: m.get("created_at") or ""):
         by_interview.setdefault(str(m["interview_id"]), []).append({k: m[k] for k in ("role", "content", "created_at")})
-    analytics_by = {str(a["interview_id"]): a for a in analytics}
+    analytics_by = {
+        str(a["interview_id"]): {**a, "error_message": analysis_queue.public_error(a.get("error_message"))}
+        for a in analytics
+    }
 
     cvs = (await aw(_rows("cvs", "user_id", user_id)))
     memberships = (await aw(_rows("memberships", "user_id", user_id)))

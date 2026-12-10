@@ -133,6 +133,13 @@ class LLMUnavailable(RuntimeError):
         super().__init__(self.USER_MESSAGE)
 
 
+class LLMStreamInterrupted(RuntimeError):
+    """Akış, istemciye kısmi metin gönderildikten sonra koptu (asıl hata: __cause__)."""
+
+    def __init__(self):
+        super().__init__("Yanıt üretimi yarıda kesildi. Lütfen tekrar deneyin.")
+
+
 # İsteği yapan kullanıcı (auth dependency'si ayarlar); kullanım kaydına yazılır.
 current_user_id: ContextVar[Optional[str]] = ContextVar("llm_current_user_id", default=None)
 # Kurum bağlamındaki mülakatın kurumu ve mülakat (kurum kullanım/maliyet raporu, sql/024).
@@ -719,7 +726,7 @@ class LLMService:
                         "[LLMService] '%s' akış ORTASINDA çöktü, kısmi metin zaten gönderildi: %s",
                         model_name, str(e)[:200], exc_info=True,
                     )
-                    raise RuntimeError(f"Yanıt üretimi yarıda kesildi: {e}") from e
+                    raise LLMStreamInterrupted() from e
 
                 if backoff:
                     await self._sleep_backoff(i)
@@ -842,7 +849,7 @@ class LLMService:
 
         except Exception as e:
             logger.error("[LLMService] Yerel ses çözümleme hatası: %s", e, exc_info=True)
-            raise RuntimeError(f"Ses çözümlenemedi: {str(e)}")
+            raise RuntimeError("Ses çözümlenemedi") from e
 
 
 # Singleton

@@ -4,6 +4,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.core.errors import user_message
 from app.api.dependencies.auth import oauth2_scheme, require_admin
 from app.api.schemas.user import UserProfile
 from app.services import admin_service, feedback_service
@@ -43,7 +44,7 @@ async def admin_ai_usage(
     try:
         return await admin_service.ai_usage(month, start, end)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=user_message(e))
     except Exception:
         logger.exception("[admin] Yapay zekâ kullanımı okunamadı")
         raise HTTPException(status_code=503, detail="Kullanım verisi şu an yüklenemiyor.")

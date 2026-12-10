@@ -34,6 +34,8 @@ python -m scripts.eval.eval_ats_robustness   # EasyOCR modeli gerekir (EASYOCR_M
   CV'ye özel mülakat tam bu sorgu biçimini kullandığından yerel model, API kesintisinde
   kabul edilebilir ama CV kişiselleştirmesi için zayıf bir yedektir.
 - Yerel model yaklaşık 3,5 kat hızlıdır ve kota/ağ bağımlılığı yoktur.
+- **Güncelleme (2026-12-10):** NVIDIA API modelini 2026-11-23'te kapattı; artık yalnızca yerel model kullanılıyor.
+  CV becerileri etiket aramasıyla eşleştiriliyor, anlamsal arama yalnızca konu adıyla yapılıyor (eşik 0,83).
 
 ## 2. LLM değerlendirici: tutarlılık ve geçerlilik
 

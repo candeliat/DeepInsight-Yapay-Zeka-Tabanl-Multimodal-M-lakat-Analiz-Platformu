@@ -9,6 +9,9 @@ sürüm numarası) eş anlamlılarla tek bir anahtara indirgenir: "React.js",
               biliyor ama CV'de öne çıkarmamış)
   - missing : hiçbir yerde yok
 
+İlan "FastAPI veya Django" diyorsa (skill_alternatives) ikisi tek beceri sayılır ve en iyi
+durumdaki üyenin puanını alır.
+
 Skor bileşenleri (yalnızca mevcut olanlar sayılır, ağırlıklar yeniden
 normalize edilir): zorunlu beceriler %70, tercih edilenler %15, deneyim %15.
 """
@@ -94,6 +97,29 @@ def _match_list(required: List[str], cv_keys: Dict[str, str], folded_text: str) 
     return results
 
 
+_STATUS_RANK = {"matched": 0, "in_text": 1, "missing": 2}
+_OR = " veya "
+
+
+def skill_keys(skills: Iterable[str]) -> set:
+    """Beceri anahtarları; "FastAPI veya Django" hem bütün olarak hem her üyesiyle tanınır."""
+    return {skill_key(part) for s in skills for part in (s, *s.split(_OR))}
+
+
+def _merge_alternatives(items: List[Dict[str, Any]], groups: Any) -> List[Dict[str, Any]]:
+    """Birbirinin yerine geçen becerileri, ilk üyenin yerinde tek satırda toplar. Listede
+    olmayan (modelin uydurduğu) üyeler yok sayılır."""
+    for group in groups if isinstance(groups, list) else []:
+        keys = {skill_key(s) for s in group if isinstance(s, str)} if isinstance(group, list) else set()
+        members = [i for i in items if skill_key(i["skill"]) in keys]
+        if len(members) < 2:
+            continue
+        best = min(members, key=lambda i: _STATUS_RANK[i["status"]])
+        merged = {**best, "skill": _OR.join(i["skill"] for i in members)}
+        items = [merged if i is members[0] else i for i in items if i is members[0] or i not in members]
+    return items
+
+
 def _coverage(items: List[Dict[str, Any]]) -> float:
     if not items:
         return 0.0
@@ -114,6 +140,9 @@ def compute_match(requirements: Dict[str, Any], profile: Dict[str, Any], cv_text
 
     required = _match_list(requirements.get("required_skills") or [], cv_keys, folded_text)
     nice = _match_list(requirements.get("nice_to_have_skills") or [], cv_keys, folded_text)
+
+    alternatives = requirements.get("skill_alternatives")
+    required, nice = _merge_alternatives(required, alternatives), _merge_alternatives(nice, alternatives)
 
     components = []
     if required:

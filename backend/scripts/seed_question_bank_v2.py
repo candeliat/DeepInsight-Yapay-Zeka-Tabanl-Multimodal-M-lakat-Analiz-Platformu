@@ -16,7 +16,7 @@ Kaynakça ve kürasyon ilkeleri: docs/research/MULAKAT_VE_ATS_ARASTIRMASI.md
 
 Çalıştırmak için (backend/ dizininden):
     python scripts/seed_question_bank_v2.py --dry-run   # yalnızca plan
-    python scripts/seed_question_bank_v2.py             # yazar (embedding API'si çağrılır)
+    python scripts/seed_question_bank_v2.py             # yazar (vektörler yerel modelle hesaplanır)
 """
 import argparse
 import asyncio
@@ -30,7 +30,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # Betikler senkron çalışır: varsayılan istemci asenkron olduğundan .execute() beklenmeyen bir
 # coroutine döndürüp işi sessizce yapmıyordu (B geçişinden kalma hata).
 from app.core.database import sync_supabase as supabase  # noqa: E402
-from app.services.llm_service import llm_service  # noqa: E402
+from app.services.local_embedding_service import embed_text_local  # noqa: E402
 from app.services.question_tags import normalize_tags, tags_from_text  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "question_bank"
@@ -59,15 +59,6 @@ def load_dataset() -> list[dict]:
                     "answer_points": q["p"],
                 })
     return records
-
-
-def _embed_local(text: str):
-    try:
-        from app.services.local_embedding_service import embed_text_local
-        return embed_text_local(text, "passage")
-    except Exception as e:  # yerel model yoksa API embedding'i yeterli; sonradan backfill edilebilir
-        print(f"    (yerel embedding atlandı: {type(e).__name__})")
-        return None
 
 
 async def main(dry_run: bool) -> None:
@@ -112,10 +103,7 @@ async def main(dry_run: bool) -> None:
     inserted = failed = 0
     for i, r in enumerate(to_insert, start=1):
         try:
-            record = dict(r, embedding=await llm_service.embed_text(r["question_text"], input_type="passage"))
-            local = _embed_local(r["question_text"])
-            if local is not None:
-                record["embedding_local"] = local
+            record = dict(r, embedding_local=embed_text_local(r["question_text"], "passage"))
             supabase.table("question_bank").insert(record).execute()
             inserted += 1
             print(f"[{i}/{len(to_insert)}] OK  {r['topic']} / {r['difficulty']}: {r['question_text'][:55]}...")

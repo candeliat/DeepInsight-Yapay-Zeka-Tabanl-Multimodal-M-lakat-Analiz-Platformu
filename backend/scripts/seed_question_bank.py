@@ -9,7 +9,7 @@ başlangıç noktasıdır (bkz. proje notları).
 olmalı) — aksi halde bu script tablo bulunamadı hatasıyla durur.
 
 Çalıştırmak için (backend/ dizininden): `python scripts/seed_question_bank.py`
-Gerçek embedding API çağrısı yapar (kota/kredi harcar) ve Supabase'e yazar.
+Vektörleri yerel modelle hesaplar (ilk çalıştırmada indirilir) ve Supabase'e yazar.
 Aynı soruyu tekrar tekrar eklemez diye TASARLANMAMIŞTIR — script'i iki kez
 çalıştırırsanız sorular ikinci kez de eklenir; önce mevcut satırları elle
 temizlemek isteyebilirsiniz (`delete from question_bank;`).
@@ -25,7 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 # Betikler senkron çalışır: varsayılan istemci asenkron olduğundan .execute() beklenmeyen bir
 # coroutine döndürüp işi sessizce yapmıyordu (B geçişinden kalma hata).
 from app.core.database import sync_supabase as supabase
-from app.services.llm_service import llm_service
+from app.services.local_embedding_service import embed_text_local
 
 SEED_FILE = Path(__file__).resolve().parent.parent / "data" / "question_bank_seed.json"
 
@@ -41,14 +41,14 @@ async def main():
     inserted = 0
     for i, q in enumerate(questions, start=1):
         try:
-            embedding = await llm_service.embed_text(q["question_text"], input_type="passage")
+            embedding = embed_text_local(q["question_text"], "passage")
             record = {
                 "role": q["role"],
                 "topic": q["topic"],
                 "difficulty": q.get("difficulty"),
                 "question_text": q["question_text"],
                 "tags": q.get("tags", []),
-                "embedding": embedding,
+                "embedding_local": embedding,
             }
             result = supabase.table("question_bank").insert(record).execute()
             if result.data:
@@ -60,7 +60,6 @@ async def main():
             print(f"[{i}/{len(questions)}] BAŞARISIZ: {type(e).__name__}: {str(e)[:200]}")
 
     print(f"\nTamamlandı: {inserted}/{len(questions)} soru başarıyla eklendi.")
-    await llm_service.client.close()
 
 
 if __name__ == "__main__":

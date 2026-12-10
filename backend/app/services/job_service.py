@@ -54,6 +54,7 @@ class JobRequirements(BaseModel):
     min_years_experience: Optional[int] = None
     required_skills: List[str] = []
     nice_to_have_skills: List[str] = []
+    skill_alternatives: List[List[str]] = []
     responsibilities: List[str] = []
     languages: List[str] = []
 
@@ -86,6 +87,12 @@ class JobRequirements(BaseModel):
     @classmethod
     def _nice(cls, v):
         return _str_list(v, 20)
+
+    @field_validator("skill_alternatives", mode="before")
+    @classmethod
+    def _alternatives(cls, v):
+        groups = [_str_list(g, 6) for g in v[:10]] if isinstance(v, list) else []
+        return [g for g in groups if len(g) >= 2]
 
     @field_validator("responsibilities", mode="before")
     @classmethod
@@ -171,8 +178,8 @@ def _clean_roadmap(items: Any, allowed: List[str], required: Optional[List[str]]
     zorunlu bir beceriye "orta" dediği görüldü): ilanda zorunlu olan eksikler
     "yüksek" ve listenin başında, tercih edilenler "orta".
     """
-    allowed_keys = {skill_matching.skill_key(s) for s in allowed}
-    required_keys = {skill_matching.skill_key(s) for s in (required or [])}
+    allowed_keys = skill_matching.skill_keys(allowed)
+    required_keys = skill_matching.skill_keys(required or [])
     out = []
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("skill"), str):

@@ -86,7 +86,7 @@ KURALLAR:
 2. Adaya bir seferde sadece BİR soru sor. Asla birden fazla soru aynı anda sorma.
 3. Yanıtın SADECE konuşma metni olsun. JSON, başlık, madde işareti veya kod bloğu kullanma.
 4. {_language_rule(language)}
-5. **TTS UYUMU**: Yanıtın sesli okumaya (Text-to-Speech) uygun, temiz bir formatta olsun. Emoji kullanma, markdown tablo/kod bloğu kullanma. Konuşma diline yakın, doğal bir dil kullan.
+5. **TTS UYUMU**: Yanıtın sesli okumaya (Text-to-Speech) uygun, temiz bir formatta olsun. Emoji kullanma, yıldızla kalın yazma, markdown tablo/kod bloğu kullanma. Konuşma diline yakın, doğal bir dil kullan.
 """
 
 
@@ -132,7 +132,7 @@ KURALLAR:
 3. Adaya bir seferde sadece BU soruyu sor. Başka bir soru EKLEME.
 4. Yanıtın SADECE konuşma metni olsun. JSON, başlık, madde işareti veya kod bloğu kullanma.
 5. {_language_rule(language, bank_question=True)}
-6. **TTS UYUMU**: Emoji kullanma, markdown tablo/kod bloğu kullanma. Konuşma diline yakın, doğal bir dil kullan.
+6. **TTS UYUMU**: Emoji kullanma, yıldızla kalın yazma, markdown tablo/kod bloğu kullanma. Konuşma diline yakın, doğal bir dil kullan.
 """
 
 

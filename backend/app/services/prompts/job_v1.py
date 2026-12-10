@@ -19,6 +19,7 @@ Yalnızca aşağıdaki şemaya uyan TEK bir JSON nesnesi döndür, başka hiçbi
   "min_years_experience": integer | null,    // ilanda açıkça yazıyorsa, yoksa null
   "required_skills": [string],               // ZORUNLU beceriler, en fazla 25
   "nice_to_have_skills": [string],           // "tercihen", "artı" denen beceriler, en fazla 20
+  "skill_alternatives": [[string]],          // birbirinin yerine geçen beceriler, örn. [["FastAPI", "Django"]]
   "responsibilities": [string],              // en fazla 8 kısa madde
   "languages": [string]                      // örn. "İngilizce (iyi)"
 }}
@@ -26,7 +27,8 @@ Yalnızca aşağıdaki şemaya uyan TEK bir JSON nesnesi döndür, başka hiçbi
 Kurallar:
 - Beceriler KISA adlar olsun (örn. "React", "PostgreSQL", "Docker", "İletişim becerisi"); cümle yazma.
 - İlanda olmayan bir şeyi UYDURMA; bilinmeyen alanları null veya boş liste yap.
-- Bir beceri hem zorunlu hem tercih listesinde olmasın."""
+- Bir beceri hem zorunlu hem tercih listesinde olmasın.
+- İlan "X veya Y", "X ya da Y", "X, Y gibi bir araç", "X or Y" diyorsa, yani birini bilmek yetiyorsa, becerileri listelere ayrı ayrı yaz ve o grubu "skill_alternatives" içine aynı yazımla ekle. "X ve Y" ya da virgülle sıralanan beceriler alternatif DEĞİLDİR. Yoksa boş liste."""
 
 
 def build_job_user_message(job_text: str) -> str:

@@ -1,20 +1,13 @@
 """
-Yerel (API'siz) embedding fallback — soru bankası retrieval'i için birincil
-`nvidia/nemotron-3-embed-1b` API modeli kota/ağ hatasıyla çöktüğünde devreye
-girer (bkz. question_bank_service.fetch_question_pool).
+Soru bankasının anlamsal araması için yerel embedding modeli.
 
-`intfloat/multilingual-e5-base` kullanılıyor: çok dilli (Türkçe dahil),
-standart XLM-RoBERTa mimarili (özel/remote kod gerektirmez — daha kırılgan
-"trust_remote_code" modelleriyle denenen `newmindai/TurkEmbed4Retrieval`
-üretim ortamındaki transformers/torch sürümleriyle bir uyumsuzluk yüzünden
-çöktü), sentence-transformers uyumlu, 768 boyutlu, geniş kullanımlı bir
-model. API modelinden TAMAMEN FARKLI bir vektör uzayı üretir — bu yüzden
-`question_bank.embedding` ile KIYASLANAMAZ, ayrı bir kolonda
-(`embedding_local`) ve ayrı bir RPC'de (`match_questions_local`) tutulur.
+`intfloat/multilingual-e5-base`: çok dilli (Türkçe dahil), standart XLM-RoBERTa mimarili
+(özel/remote kod gerektirmez), 768 boyutlu. Vektörler `question_bank.embedding_local`
+kolonundadır, arama `match_questions_local` RPC'siyle yapılır. Eski `embedding` kolonu
+2026-11-23'te kapatılan API modelinindi; artık okunmaz ve yazılmaz.
 
-E5 aile modelleri ASİMETRİKTİR (llm_service.embed_text'teki NVIDIA modeli
-gibi): arama sorgusu "query: ", bankaya kaydedilen soru metni "passage: "
-öneki ile encode edilmelidir (bkz. model kartı).
+E5 modelleri ASİMETRİKTİR: arama sorgusu "query: ", bankaya kaydedilen soru metni
+"passage: " öneki ile encode edilir (bkz. model kartı).
 
 `whisper_service.py` ile aynı thread-safe lazy-singleton deseni: model ilk
 kullanıldığında diskten (ya da ilk seferinde Hugging Face'ten) yüklenir,

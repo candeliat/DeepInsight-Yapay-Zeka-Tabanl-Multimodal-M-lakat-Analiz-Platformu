@@ -70,7 +70,7 @@ sesli ya da görüntülü yapay zeka mülakatı yürütür, sonrasında gelişim
 | Bileşen | Model / araç | Nerede çalışır | Kullanıldığı yer |
 |---|---|---|---|
 | Dil modeli zinciri | `nvidia/nemotron-3-ultra-550b-a55b` → `openai/gpt-oss-20b` → `nvidia/nemotron-3.5-lightning-30b-a3b` (sırayla, model başına devre kesicili) | NVIDIA API | Soru üretimi/sunumu, mülakat değerlendirmesi, CV profili, ilan gereksinimleri, yol haritası, ön yazı, soru önerisi |
-| Embedding | `nvidia/nemotron-3-embed-1b` (API), `intfloat/multilingual-e5-base` (yerel) | API / sunucu | Soru bankasında anlamsal arama |
+| Embedding | `intfloat/multilingual-e5-base` | Sunucu (yerel) | Soru bankasında anlamsal arama |
 | Konuşmadan metne | Whisper (`small`) | Sunucu | Sesli cevap, video analizi, İngilizce mod |
 | OCR | EasyOCR (TR+EN) | Sunucu | Taranmış/görsel CV |
 | Görüntü/ses analizi | MediaPipe, DeepFace (yüz bulucu MTCNN), librosa | Sunucu | Göz teması, duygu/stres, konuşma hızı, duraksama |

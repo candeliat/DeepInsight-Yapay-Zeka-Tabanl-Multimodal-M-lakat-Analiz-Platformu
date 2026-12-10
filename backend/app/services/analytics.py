@@ -789,9 +789,8 @@ def _update_analysis_status(
             "interview_id": interview_id,
             "analysis_status": status,
             "updated_at": datetime.now(timezone.utc).isoformat(),
+            "error_message": error_message,  # None: önceki denemenin hatası silinir
         }
-        if error_message:
-            record["error_message"] = error_message
 
         # Yalnızca verilen kolonlar güncellenir (ON CONFLICT DO UPDATE); diğerleri korunur.
         supabase.table("interview_analytics").upsert(record, on_conflict="interview_id").execute()

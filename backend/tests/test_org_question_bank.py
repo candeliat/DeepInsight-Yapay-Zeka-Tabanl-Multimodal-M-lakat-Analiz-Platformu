@@ -90,7 +90,6 @@ def test_update_question_in_other_scope_is_not_found(monkeypatch):
     q.execute.return_value = _Result([])  # kapsam uymadığı için hiçbir satır güncellenmez
     fake.table.return_value.update.return_value = q
     monkeypatch.setattr(admin_service, "supabase", fake)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1]))
     monkeypatch.setattr(admin_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1]))
 
     with pytest.raises(ValueError):
@@ -100,7 +99,6 @@ def test_update_question_in_other_scope_is_not_found(monkeypatch):
 def test_create_question_rejects_family_from_another_scope(monkeypatch):
     fake = _recording_supabase(rows_for_family=[{"org_id": "363cf9e7-45d2-5718-84e1-ed2ca7127631"}])
     monkeypatch.setattr(admin_service, "supabase", fake)
-    monkeypatch.setattr(llm_service, "embed_text", AsyncMock(return_value=[0.1]))
     monkeypatch.setattr(admin_service, "embed_text_local_if_ready", MagicMock(return_value=[0.1]))
 
     with pytest.raises(ValueError):

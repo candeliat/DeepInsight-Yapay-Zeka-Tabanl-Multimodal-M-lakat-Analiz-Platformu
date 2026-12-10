@@ -14,6 +14,7 @@ from openai import AsyncOpenAI, RateLimitError, NotFoundError, APIStatusError
 from pydantic import BaseModel, field_validator
 
 from app.core.config import settings
+from app.services.plain_text import strip_bold, strip_bold_stream
 from app.services.prompts import (
     PROMPT_VERSION,
     build_question_prompt,
@@ -204,7 +205,7 @@ def _text_parser(label: str) -> Callable[[Any], str]:
         if not result or not result.strip():
             finish_reason = getattr(response.choices[0], "finish_reason", None)
             raise ValueError(f"Model boş bir yanıt döndürdü (finish_reason={finish_reason}).")
-        result = result.strip()
+        result = strip_bold(result.strip())
         _validate_response_length(result, label)
         return result
     return parse
@@ -461,28 +462,6 @@ class LLMService:
         self._pending_writes.add(task)
         task.add_done_callback(self._pending_writes.discard)
 
-    async def embed_text(self, text: str, input_type: str = "query") -> list[float]:
-        """
-        Verilen metnin embedding vektörünü döner (soru bankası RAG retrieval'i
-        için, bkz. question_bank_service.py). `input_type`: "query" (arama
-        sorgusu) veya "passage" (bankaya kaydedilen soru metni) — NVIDIA NIM
-        embedding modelleri asimetriktir, ikisi farklı encode edilir.
-
-        FREE_MODELS'teki chat modellerinin aksine burada bir fallback ZİNCİRİ
-        YOKTUR — tek bir canlı doğrulanmış embedding modeli kullanılır (bkz.
-        settings.QUESTION_BANK_EMBEDDING_MODEL, check_embedding_live.py ile
-        doğrulanmıştır). Hata durumunda exception fırlatılır; çağıran taraf
-        (question_bank_service) bunu "banka bu tur için kullanılamıyor" olarak
-        yorumlayıp LLM'in tam-üretim akışına sessizce düşer — mülakat asla
-        embedding hatası yüzünden kesintiye uğramaz.
-        """
-        response = await self.client.embeddings.create(
-            model=settings.QUESTION_BANK_EMBEDDING_MODEL,
-            input=[text],
-            extra_body={"input_type": input_type},
-        )
-        return response.data[0].embedding
-
     async def deliver_bank_question(
         self,
         bank_question_text: str,
@@ -594,7 +573,9 @@ class LLMService:
         """
         max_questions = max_questions or settings.MAX_INTERVIEW_QUESTIONS
         system_prompt = build_question_prompt(role, topic, question_number, max_questions, candidate_context, language)
-        async for delta in self._stream_chat(system_prompt, history, message, max_tokens=1024, purpose="question_stream"):
+        async for delta in strip_bold_stream(
+            self._stream_chat(system_prompt, history, message, max_tokens=1024, purpose="question_stream")
+        ):
             yield delta
 
     async def stream_deliver_bank_question(
@@ -620,7 +601,9 @@ class LLMService:
         system_prompt = build_question_delivery_prompt(
             role, topic, question_number, max_questions, bank_question_text, candidate_context, language,
         )
-        async for delta in self._stream_chat(system_prompt, history, message, max_tokens=256, purpose="question_from_bank_stream"):
+        async for delta in strip_bold_stream(
+            self._stream_chat(system_prompt, history, message, max_tokens=256, purpose="question_from_bank_stream")
+        ):
             yield delta
 
     async def _stream_chat(

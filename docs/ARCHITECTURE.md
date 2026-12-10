@@ -30,7 +30,7 @@ flowchart LR
     R -- token doğrulama --> AU
     S -- service_role --> DB
     S -- service_role --> ST
-    S -- soru üretimi · değerlendirme · embedding --> L
+    S -- soru üretimi · değerlendirme --> L
 ```
 
 ## Bileşenler
@@ -111,8 +111,8 @@ sequenceDiagram
     C->>R: rol, konu, zorluk (+cv_id, job_id, org_id, assignment_id)
     R->>D: ödev / kurum üyeliği / kota / CV ve ilan sahipliği
     R->>Q: sorgu metni (+ CV/ilan becerileri)
-    Q->>L: sorgu embedding'i (hata olursa yerel e5)
-    Q->>D: match_questions RPC (pgvector, kurum + global)
+    Q->>Q: konu embedding'i (yerel e5)
+    Q->>D: match_questions_local RPC (pgvector, kurum + global)
     Q-->>R: soru havuzu (maruz kalma cezası + aile zinciri)
     R->>D: interviews kaydı (question_pool)
     R->>L: ilk soru (bankadan teslim ya da üretim)

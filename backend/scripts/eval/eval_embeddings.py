@@ -1,11 +1,12 @@
 """
-Akademik ölçüm 1 — Soru bankası retrieval'i: API embedding modeli
-(nvidia/nemotron-3-embed-1b) ile yerel model (intfloat/multilingual-e5-base)
-karşılaştırması.
+Akademik ölçüm 1 — Soru bankası retrieval'i: yerel embedding modeli (intfloat/multilingual-e5-base).
+
+Not: docs/evaluation/embeddings.md'deki karşılaştırma, API modeli nvidia/nemotron-3-embed-1b
+2026-11-23'te kapatılmadan önce yapıldı ve tekrarlanamaz; bu yüzden çıktı ayrı dosyaya yazılır.
 
 Yöntem
-- Derlem: soru bankasındaki tüm global sorular; her sorunun iki vektörü zaten
-  veritabanında (embedding = API, embedding_local = e5).
+- Derlem: soru bankasındaki tüm global sorular; vektörleri zaten
+  veritabanında (embedding_local).
 - Sorgular: her konu için 5 sorgu biçimi — üretimdeki şablon, yalnız konu adı,
   Türkçe yeniden ifade, İngilizce, CV-beceri ipucu. Böylece modelin yalnızca
   birebir kelime eşleşmesine değil anlamsal benzerliğe dayanıp dayanmadığı ölçülür.
@@ -16,7 +17,7 @@ Yöntem
 
 Çalıştırma (backend/ dizininden):
     python -m scripts.eval.eval_embeddings
-Çıktı: docs/evaluation/embeddings.json ve embeddings.md
+Çıktı: docs/evaluation/embeddings_local.json ve embeddings_local.md
 """
 import asyncio
 import json
@@ -32,7 +33,6 @@ sys.path.insert(0, str(ROOT))
 # Betikler senkron çalışır: varsayılan istemci asenkron olduğundan .execute() beklenmeyen bir
 # coroutine döndürüp işi sessizce yapmıyordu (B geçişinden kalma hata).
 from app.core.database import sync_supabase as supabase  # noqa: E402
-from app.services.llm_service import llm_service  # noqa: E402
 from app.services.local_embedding_service import embed_text_local  # noqa: E402
 
 OUT_DIR = ROOT.parent / "docs" / "evaluation"
@@ -99,12 +99,11 @@ def _mean(values: List[float]) -> float:
 
 async def main() -> None:
     rows = (
-        supabase.table("question_bank").select("id, role, topic, embedding, embedding_local")
+        supabase.table("question_bank").select("id, role, topic, embedding_local")
         .is_("org_id", "null").execute().data or []
     )
-    rows = [r for r in rows if r.get("embedding") and r.get("embedding_local")]
+    rows = [r for r in rows if r.get("embedding_local")]
     corpus = {
-        "api": [(r["topic"], _vec(r["embedding"])) for r in rows],
         "local": [(r["topic"], _vec(r["embedding_local"])) for r in rows],
     }
     roles = {r["topic"]: r["role"] for r in rows}
@@ -117,16 +116,13 @@ async def main() -> None:
         queries.extend((topic, style, text) for style, text in styles.items())
 
     results: Dict[str, Any] = {"corpus_size": len(rows), "query_count": len(queries), "models": {}}
-    for model in ("api", "local"):
+    for model in corpus:
         per_query, failures, durations = [], 0, []
         for topic, style, text in queries:
             started = time.perf_counter()
             try:
-                if model == "api":
-                    q = await llm_service.embed_text(text, input_type="query")
-                else:
-                    q = await asyncio.to_thread(embed_text_local, text)
-            except Exception as e:  # API kotası/ağ hatası ölçümün bir parçasıdır
+                q = await asyncio.to_thread(embed_text_local, text)
+            except Exception as e:
                 failures += 1
                 per_query.append({"topic": topic, "style": style, "error": type(e).__name__})
                 continue
@@ -140,7 +136,7 @@ async def main() -> None:
             subset = [p for p in ok if p["style"] == style]
             by_style[style] = {m: _mean([p[m] for p in subset]) for m in ("top1", "p_at_5", "mrr", "ndcg_at_10")}
         results["models"][model] = {
-            "name": "nvidia/nemotron-3-embed-1b (API)" if model == "api" else "intfloat/multilingual-e5-base (yerel)",
+            "name": "intfloat/multilingual-e5-base (yerel)",
             "failures": failures,
             # İlk yerel çağrı modeli diskten yükler; ortalama süreye karışmasın diye medyan da verilir.
             "mean_latency_s": _mean(durations),
@@ -151,8 +147,8 @@ async def main() -> None:
         }
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "embeddings.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
-    (OUT_DIR / "embeddings.md").write_text(render_markdown(results), encoding="utf-8")
+    (OUT_DIR / "embeddings_local.json").write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
+    (OUT_DIR / "embeddings_local.md").write_text(render_markdown(results), encoding="utf-8")
     print(render_markdown(results))
 
 

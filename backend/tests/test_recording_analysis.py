@@ -52,10 +52,12 @@ def test_gpu_time_grows_with_recording_but_stays_bounded():
 
 
 def test_waiting_time_does_not_count_as_speaking_time(tmp_path):
+    pytest.importorskip("librosa")  # CI ağır ses/görüntü paketlerini kurmaz
     pauses = AudioAnalyzer.detect_pauses(_wav(tmp_path / "b.wav", [(5, False), (4, True), (10, False), (4, True), (5, False)]))
     assert pauses["pause_count"] == 1
     assert pauses["speech_sec"] == pytest.approx(8, abs=0.3)  # 28 saniyelik kaydın yalnızca konuşulan kısmı
 
 
 def test_silent_recording_has_no_speaking_time(tmp_path):
+    pytest.importorskip("librosa")  # CI ağır ses/görüntü paketlerini kurmaz
     assert AudioAnalyzer.detect_pauses(_wav(tmp_path / "c.wav", [(0.01, False)]))["speech_sec"] >= 0

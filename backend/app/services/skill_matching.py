@@ -44,8 +44,36 @@ ALIASES = {
     "ml": "machinelearning", "makineogrenmesi": "machinelearning",
     "derinogrenme": "deeplearning", "dl": "deeplearning",
     "cicd": "cicd", "ci": "cicd",
-    "unittest": "unittesting", "birimtesti": "unittesting",
+    "unittest": "unittesting", "unittests": "unittesting", "birimtesti": "unittesting", "birimtest": "unittesting",
+    "testyazma": "unittesting", "testyazimi": "unittesting", "birimtestyazma": "unittesting",
+    "birimtestyazimi": "unittesting", "birimtestleri": "unittesting",
     "git": "git", "github": "git", "gitlab": "git",
+}
+
+# Beceri adına eklenen ama beceriyi değiştirmeyen son sözcükler: "REST API Tasarımı", "Python bilgisi".
+# Yalnızca kalan ad aşağıda tanınan bir teknolojiyse atılır; "Sistem Tasarımı" ya da "Web Geliştirme"
+# tek başına "sistem" / "web" olarak aranırsa her CV'de bulunurdu.
+_QUALIFIERS = {
+    "tasarimi", "tasarim", "design", "gelistirme", "gelistirmesi", "development", "programlama", "programming",
+    "bilgisi", "deneyimi", "tecrubesi", "kullanimi", "experience", "knowledge", "yazma", "yazimi",
+}
+_TECHNOLOGIES = set(ALIASES.values()) | {
+    "fastapi", "django", "flask", "spring", "springboot", "laravel", "docker", "java", "c#", "c++", "php", "ruby",
+    "swift", "kotlin", "flutter", "dart", "android", "ios", "sql", "mysql", "sqlite", "redis", "graphql", "linux",
+    "mikroservis", "microservices", "pytest", "selenium",
+}
+
+# CV'deki beceri, ilandaki daha genel beceriyi de karşılar (tersi geçerli değildir).
+_IMPLIES = {
+    "pytest": "unittesting", "junit": "unittesting", "jest": "unittesting", "vitest": "unittesting",
+    "xunit": "unittesting", "nunit": "unittesting",
+    "postgresql": "sql", "mysql": "sql", "sqlserver": "sql", "sqlite": "sql",
+}
+
+# Adı birebir geçmese de CV metninde beceriyi gösteren ifadeler (fold() edilmiş metinde).
+_TEXT_FORMS = {
+    "rest": r"rest(?:ful)?[\s-]+api\w*|restful",
+    "unittesting": r"(?:birim|unit)[\s-]+test\w*|\btest(?:ler|leri|lerini|i)? yaz\w*",
 }
 
 _VERSION_RE = re.compile(r"\s+v?\d+(\.\d+)*\s*$")
@@ -54,10 +82,21 @@ _STRIP_RE = re.compile(r"[\s.\-_/()]")
 SHORT_KEY_LEN = 2  # "go", "c", "r" gibi kısa anahtarlar metin içinde aranmaz (yanlış pozitif riski)
 
 
+def _plain_key(folded: str) -> str:
+    key = _STRIP_RE.sub("", folded)
+    return ALIASES.get(key, key)
+
+
 def skill_key(skill: str) -> str:
     s = _VERSION_RE.sub("", fold(str(skill or "")).strip())
-    key = _STRIP_RE.sub("", s)
-    return ALIASES.get(key, key)
+    key = _plain_key(s)
+    words = s.split()
+    while len(words) > 1 and key not in _TECHNOLOGIES and words[-1] in _QUALIFIERS:
+        words.pop()
+        core = _plain_key(" ".join(words))
+        if core in _TECHNOLOGIES:
+            return core
+    return key
 
 
 def _keys(skills: Iterable[str]) -> Dict[str, str]:
@@ -66,16 +105,21 @@ def _keys(skills: Iterable[str]) -> Dict[str, str]:
     for s in skills:
         if isinstance(s, str) and s.strip():
             out.setdefault(skill_key(s), s.strip())
+    for key, general in _IMPLIES.items():
+        if key in out:
+            out.setdefault(general, out[key])
     return out
 
 
 def _in_text(skill: str, folded_text: str) -> bool:
-    if len(skill_key(skill)) <= SHORT_KEY_LEN:
+    key = skill_key(skill)
+    if len(key) <= SHORT_KEY_LEN:
         return False
-    needle = _VERSION_RE.sub("", fold(skill).strip())
-    if len(needle) < 3:
-        return False
-    return re.search(rf"(?<![\w]){re.escape(needle)}(?![\w])", folded_text) is not None
+    if key in _TEXT_FORMS and re.search(_TEXT_FORMS[key], folded_text):
+        return True
+    # "Docker kullanımı" metinde "docker" olarak aranır.
+    needles = {_VERSION_RE.sub("", fold(skill).strip())} | ({key} if key in _TECHNOLOGIES - _TEXT_FORMS.keys() else set())
+    return any(len(n) >= 3 and re.search(rf"(?<![\w]){re.escape(n)}(?![\w])", folded_text) for n in needles)
 
 
 def _match_list(required: List[str], cv_keys: Dict[str, str], folded_text: str) -> List[Dict[str, Any]]:

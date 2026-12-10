@@ -272,3 +272,35 @@ def test_roadmap_priority_follows_required_not_llm():
         ["React Testing Library"],
     )
     assert [(i["skill"], i["priority"]) for i in items] == [("React Testing Library", "yüksek"), ("AWS", "orta")]
+
+
+# --- beceri adına eklenen sözcükler ("REST API Tasarımı") ---
+
+@pytest.mark.parametrize("a,b", [
+    ("REST API Tasarımı", "REST API"), ("RESTful API geliştirme", "REST"), ("Python bilgisi", "Python"),
+    ("Docker kullanımı deneyimi", "Docker"), ("Test Yazma", "Unit Testing"), ("Birim testi", "Test yazımı"),
+])
+def test_qualifier_words_do_not_change_a_technology(a, b):
+    assert skill_matching.skill_key(a) == skill_matching.skill_key(b)
+
+
+def _status(skill, cv_skills, text):
+    return skill_matching.compute_match({"required_skills": [skill]}, {"skills": cv_skills}, text)["required"][0]["status"]
+
+
+@pytest.mark.parametrize("skill,cv_skills,text,expected", [
+    ("REST API Tasarımı", [], "FastAPI REST API ve PostgreSQL sorgularını geliştirdim", "in_text"),
+    ("Test Yazma", ["Pytest"], "", "matched"),
+    ("Test Yazma", [], "120 test yazdım", "in_text"),
+    ("SQL", ["PostgreSQL"], "", "matched"),
+    ("PostgreSQL", ["SQL"], "", "missing"),
+    ("Docker kullanımı", [], "Docker ile dağıtım", "in_text"),
+    # Genel sözcükler tek başına aranmaz.
+    ("Sistem Tasarımı", [], "Sistem yöneticisiyle çalıştım", "missing"),
+    ("Web Geliştirme", [], "web sitesi: example.com", "missing"),
+    ("REST API Tasarımı", [], "the rest of the team", "missing"),
+    ("Test Yazma", [], "test ortamını kurdum", "missing"),
+    ("Go geliştirme", [], "Go to market", "missing"),
+])
+def test_qualified_skills_against_cv(skill, cv_skills, text, expected):
+    assert _status(skill, cv_skills, text) == expected

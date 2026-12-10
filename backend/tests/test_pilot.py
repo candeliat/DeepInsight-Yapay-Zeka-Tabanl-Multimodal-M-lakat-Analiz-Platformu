@@ -65,7 +65,7 @@ def test_report_is_pseudonymous_and_ordered_by_consent():
     interviews = [_inv(0, "u-b", 50), _inv(1, "u-b", 70), _inv(0, "u-a", 60)]
     surveys = [{"user_id": "u-b", "kind": "sus", "answers": [4, 2] * 5, "score": 75},
                {"user_id": "u-b", "kind": "post_interview", "answers": {"useful": 5, "realistic": 4, "feedback_clear": 3}, "score": 4}]
-    report = pilot.build_report(participants, interviews, {}, surveys)
+    report = pilot.build_report(participants, interviews, surveys)
 
     assert [r["participant"] for r in report["rows"]] == ["P01", "P02"]
     p01, p02 = report["rows"]
@@ -79,14 +79,32 @@ def test_report_is_pseudonymous_and_ordered_by_consent():
 def test_first2_last2_needs_four_interviews():
     participants = [{"user_id": "u1", "granted_at": "x"}]
     interviews = [_inv(i, "u1", s) for i, s in enumerate([40, 50, 60, 80])]
-    row = pilot.build_report(participants, interviews, {}, [])["rows"][0]
+    row = pilot.build_report(participants, interviews, [])["rows"][0]
     assert (row["first2"], row["last2"]) == (45.0, 70.0)
 
 
 def test_report_csv_has_no_identity_columns():
-    report = pilot.build_report([{"user_id": "secret-user", "granted_at": "x"}], [_inv(0, "secret-user", 50), _inv(1, "secret-user", 60)], {}, [])
+    report = pilot.build_report([{"user_id": "secret-user", "granted_at": "x"}], [_inv(0, "secret-user", 50), _inv(1, "secret-user", 60)], [])
     text = pilot.report_csv(report)
     assert "secret-user" not in text and "P01" in text and "E-posta" not in text
+
+
+def test_report_never_mixes_video_and_text_confidence(monkeypatch):
+    # Yazılı ilk, görüntülü son mülakat aynı yöntemle puanlanır: rapor video ölçümlerini hiç okumaz.
+    tables = {"user_consents": [{"user_id": "u1", "granted_at": "x"}], "interviews": [_inv(0, "u1", 50), _inv(1, "u1", 70)], "survey_responses": []}
+    fake = MagicMock()
+
+    def table(name):
+        q = MagicMock()
+        for method in ("select", "eq", "in_", "is_", "order"):
+            getattr(q, method).return_value = q
+        q.is_.return_value = q
+        q.execute.return_value = MagicMock(data=tables[name])  # interview_analytics -> KeyError
+        return q
+
+    fake.table.side_effect = table
+    monkeypatch.setattr(pilot, "supabase", fake)
+    assert pilot.fetch_report()["rows"][0]["delta"] == 20.0
 
 
 # --- HTTP ---
@@ -109,7 +127,7 @@ def login(monkeypatch):
 
 
 def test_report_requires_platform_admin(login, monkeypatch):
-    monkeypatch.setattr(pilot, "fetch_report", lambda: pilot.build_report([], [], {}, []))
+    monkeypatch.setattr(pilot, "fetch_report", lambda: pilot.build_report([], [], []))
     assert login(ME).get("/api/v1/pilot/report").status_code == 403
     assert login(ADMIN).get("/api/v1/pilot/report").status_code == 200
 

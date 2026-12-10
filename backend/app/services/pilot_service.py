@@ -12,6 +12,8 @@ Etik/KVKK kuralları:
 - Önce/sonra: katılımcının ilk ve son tamamlanmış mülakatının ortalama skoru
   (en az 2 mülakat). En az 4 mülakat varsa ilk 2 / son 2 ortalaması da verilir
   (tek bir kötü/iyi günün etkisini azaltır).
+- Özgüven her mülakatta cevap metninden alınır, video ölçümü kullanılmaz: yazılı bir ilk
+  mülakatla görüntülü bir son mülakat aynı yöntemle puanlanmalı.
 - Eşleştirilmiş t-testi + Wilcoxon işaretli sıra testi (küçük örneklemde normal
   dağılım varsayımı zayıf olduğundan ikisi birlikte raporlanır) ve etki
   büyüklüğü Cohen's dz = ort(fark) / ss(fark).
@@ -120,7 +122,7 @@ def paired_stats(pre: List[float], post: List[float]) -> Dict[str, Any]:
 
 
 def build_report(participants: List[Dict[str, Any]], interviews: List[Dict[str, Any]],
-                 analytics: Dict[str, Dict[str, Any]], surveys: List[Dict[str, Any]]) -> Dict[str, Any]:
+                 surveys: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     participants: onam sırasına göre [{user_id, granted_at}] (takma adlar bu sıradan).
     Dönüş kimliksizdir: user_id içermez.
@@ -134,7 +136,7 @@ def build_report(participants: List[Dict[str, Any]], interviews: List[Dict[str, 
     rows, pre, post_scores, pre2, post2 = [], [], [], [], []
     for i, p in enumerate(participants, start=1):
         uid = str(p["user_id"])
-        timeline = progress_service.build_timeline(by_user.get(uid, []), analytics)
+        timeline = progress_service.build_timeline(by_user.get(uid, []), {})
         scores = [t["average"] for t in timeline]
         row = {
             "participant": f"P{i:02d}",
@@ -263,14 +265,13 @@ def fetch_report() -> Dict[str, Any]:
     )
     ids = [str(c["user_id"]) for c in consents]
     if not ids:
-        return build_report([], [], {}, [])
+        return build_report([], [], [])
     interviews = (
         _db().table("interviews").select(progress_service._INTERVIEW_COLUMNS)
         .in_("user_id", ids).eq("status", "completed").order("created_at").execute().data or []
     )
-    analytics = progress_service._fetch_analytics([i["id"] for i in interviews])
     surveys = _db().table("survey_responses").select("user_id, kind, answers, score").in_("user_id", ids).execute().data or []
-    return build_report(consents, interviews, analytics, surveys)
+    return build_report(consents, interviews, surveys)
 
 
 def report_csv(report: Dict[str, Any]) -> str:

@@ -154,5 +154,5 @@ async def list_for_user(user_id: str, limit: int = 30) -> Dict[str, Any]:
 async def mark_read(user_id: str, ids: Optional[List[str]] = None) -> int:
     query = _db().table("notifications").update({"read_at": datetime.now(timezone.utc).isoformat()}).eq("user_id", user_id).is_("read_at", "null")
     if ids:
-        query = query.in_("id", ids)
+        query = query.in_("id", [str(i) for i in ids])
     return len((await run(query)).data or [])

@@ -142,3 +142,11 @@ def test_update_profile_merges_metadata(client, monkeypatch):
     meta = resp.json()["user_metadata"]
     assert meta == {"first_name": "Ali", "target": "Backend Developer"}
     fake.auth.admin.update_user_by_id.assert_called_once_with("user-1", {"user_metadata": meta})
+
+
+def test_update_profile_strips_control_characters(client, monkeypatch):
+    # ZAP: boş bayt içeren ad Supabase'te 500 hatasına yol açıyordu.
+    monkeypatch.setattr(users_route, "supabase", MagicMock())
+    monkeypatch.setattr(users_route, "fetch_user_profile", AsyncMock(return_value=ME))
+    resp = client.patch("/api/v1/users/me", json={"first_name": "Ali\u0000\u0007 Veli\n"})
+    assert resp.status_code == 200 and resp.json()["user_metadata"]["first_name"] == "Ali Veli"

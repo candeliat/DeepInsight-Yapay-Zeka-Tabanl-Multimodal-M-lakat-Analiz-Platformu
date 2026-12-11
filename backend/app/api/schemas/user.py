@@ -47,4 +47,6 @@ class UserUpdate(BaseModel):
     def _clean(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return None
+        # Kontrol karakterleri (ör. boş bayt) Supabase'in kayıt hatasına yol açıyordu.
+        v = "".join(ch if ch.isprintable() else " " for ch in v)
         return " ".join(v.replace("<", " ").replace(">", " ").split())

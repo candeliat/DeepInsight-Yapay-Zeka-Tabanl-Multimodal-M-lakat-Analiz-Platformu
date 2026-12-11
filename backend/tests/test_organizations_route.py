@@ -6,7 +6,7 @@ Gerçek Supabase'e istek atılmaz: üyelikler `memberships` sözlüğünden geli
 Çalıştırmak için (backend/ dizininden):
     pytest tests/test_organizations_route.py -v
 """
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -107,3 +107,14 @@ def test_join_with_invalid_invite_code_returns_404(as_user, monkeypatch):
     monkeypatch.setattr(organization_service, "join_by_invite_code", AsyncMock(side_effect=ValueError("Geçersiz davet kodu")))
     resp = as_user("student-a").post("/api/v1/organizations/join", json={"invite_code": "yanlis-kod"})
     assert resp.status_code == 404
+
+
+def test_malformed_invite_code_never_reaches_the_database(monkeypatch):
+    # ZAP: "John Doe AND 1=1 --" Supabase'in güvenlik duvarına takılıp 500'e dönüşüyordu.
+    import asyncio
+    db = MagicMock()
+    monkeypatch.setattr(organization_service, "_db", lambda: db)
+    for code in ("John Doe AND 1=1 --", "kod;drop", "abc\x00def"):
+        with pytest.raises(ValueError, match="Geçersiz davet kodu"):
+            asyncio.run(organization_service.join_by_invite_code("u1", code))
+    db.table.assert_not_called()

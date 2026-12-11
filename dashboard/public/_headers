@@ -1,0 +1,7 @@
+# Statik dosyalar (JS, CSS, font) sayfa kodundan geçmeden sunulur; güvenlik başlığı burada eklenir.
+# Bu dosya varken vinext kendi _headers dosyasını üretmez: önbellek kuralı da burada.
+/*
+  X-Content-Type-Options: nosniff
+
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

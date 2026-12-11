@@ -6,6 +6,7 @@ açık, politika yok). Yetki kontrolü bu modülde değil, çağıran route'lard
 `require_org_role` ile yapılır — bu modül "kim ne yapabilir"i bilmez.
 """
 import logging
+import re
 import secrets
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
@@ -23,6 +24,9 @@ def _db():
     if not supabase:
         raise RuntimeError("Supabase client is not initialized")
     return supabase
+
+
+_INVITE_CODE_RE = re.compile(r"[A-Za-z0-9_-]{4,64}")
 
 
 def _new_invite_code() -> str:
@@ -86,7 +90,12 @@ async def get_organization(org_id: str) -> Optional[Dict[str, Any]]:
 
 
 async def join_by_invite_code(user_id: str, invite_code: str) -> Dict[str, Any]:
-    result = (await run(_db().table("organizations").select("id, name, created_at").eq("invite_code", invite_code.strip())))
+    invite_code = invite_code.strip()
+    # Kodlar token_urlsafe ile üretilir. Başka karakter içeren girdi veritabanına gitmez: Supabase'in
+    # güvenlik duvarı SQL'e benzeyen sorguları kesip beklenmedik yanıt veriyordu (500).
+    if not _INVITE_CODE_RE.fullmatch(invite_code):
+        raise ValueError("Geçersiz davet kodu")
+    result = (await run(_db().table("organizations").select("id, name, created_at").eq("invite_code", invite_code)))
     if not result.data:
         raise ValueError("Geçersiz davet kodu")
     org = result.data[0]

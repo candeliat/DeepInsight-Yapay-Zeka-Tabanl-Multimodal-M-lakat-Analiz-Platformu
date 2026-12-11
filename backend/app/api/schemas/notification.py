@@ -1,4 +1,5 @@
 from typing import List, Literal, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -23,7 +24,7 @@ class NotificationList(BaseModel):
 
 class MarkReadRequest(BaseModel):
     # Boşsa tüm okunmamışlar okundu sayılır.
-    ids: Optional[List[str]] = Field(default=None, max_length=100)
+    ids: Optional[List[UUID]] = Field(default=None, max_length=100)
 
 
 class ReminderResult(BaseModel):

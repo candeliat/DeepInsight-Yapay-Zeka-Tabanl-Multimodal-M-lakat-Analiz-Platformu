@@ -68,7 +68,7 @@ def test_token_signed_with_other_key_returns_401(key):
 
 
 def test_unknown_kid_refreshes_jwks_then_falls_back_to_supabase(key, monkeypatch):
-    monkeypatch.setattr(auth, "_jwks", {"keys": {}, "fetched_at": 0.0})
+    monkeypatch.setattr(auth, "_jwks", {"keys": {}, "fetched_at": float("-inf")})
     fetch = AsyncMock(side_effect=OSError("ağ yok"))
     monkeypatch.setattr(auth, "_fetch_jwks", fetch)
     remote = MagicMock(id="u1", email="u1@x.com", created_at="2026-01-01", user_metadata={}, app_metadata={})
@@ -79,9 +79,40 @@ def test_unknown_kid_refreshes_jwks_then_falls_back_to_supabase(key, monkeypatch
     auth.supabase.auth.get_user.assert_called_once()
 
 
+def test_expired_jwks_is_refreshed_once_under_load(key, monkeypatch):
+    # Yük testi: önbellek süresi dolduğunda 50 eşzamanlı istek ayrı ayrı JWKS çekiyordu.
+    monkeypatch.setattr(auth, "_jwks", {"keys": {KID: key.public_key()}, "fetched_at": float("-inf")})
+    monkeypatch.setattr(auth, "_jwks_lock", asyncio.Lock())
+
+    async def fetch():
+        await asyncio.sleep(0.05)
+        auth._jwks["fetched_at"] = time.monotonic()
+
+    fetch_mock = AsyncMock(side_effect=fetch)
+    monkeypatch.setattr(auth, "_fetch_jwks", fetch_mock)
+
+    async def many():
+        return await asyncio.gather(*[auth.get_current_user(_token(key)) for _ in range(50)])
+
+    assert len(asyncio.run(many())) == 50
+    fetch_mock.assert_awaited_once()
+    auth.supabase.auth.get_user.assert_not_called()
+
+
+def test_failed_jwks_refresh_keeps_old_keys_and_backs_off(key, monkeypatch):
+    monkeypatch.setattr(auth, "_jwks", {"keys": {KID: key.public_key()}, "fetched_at": float("-inf")})
+    monkeypatch.setattr(auth, "_jwks_lock", asyncio.Lock())
+    fetch = AsyncMock(side_effect=OSError("ağ yok"))
+    monkeypatch.setattr(auth, "_fetch_jwks", fetch)
+    for _ in range(3):
+        assert asyncio.run(auth.get_current_user(_token(key))).id
+    fetch.assert_awaited_once()  # başarısızlıktan sonra 30 sn yeniden denenmez
+    auth.supabase.auth.get_user.assert_not_called()
+
+
 def test_rotated_key_is_picked_up_from_jwks(key, monkeypatch):
     new_private = ec.generate_private_key(ec.SECP256R1())
-    monkeypatch.setattr(auth, "_jwks", {"keys": {}, "fetched_at": 0.0})
+    monkeypatch.setattr(auth, "_jwks", {"keys": {}, "fetched_at": float("-inf")})
 
     async def fetch():
         auth._jwks["keys"], auth._jwks["fetched_at"] = {"yeni": new_private.public_key()}, time.monotonic()

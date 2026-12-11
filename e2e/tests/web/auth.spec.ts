@@ -33,7 +33,7 @@ test('kayıt: aydınlatma metni onaylanmadan gönderilmez, onaylanınca privacy_
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Kayıt Ol' }).click();
   await expect(page).toHaveURL(/\/login\?registered=1/);
-  await expect(page.getByRole('status')).toContainText('Hesabınız oluşturuldu');
+  await expect(page.getByRole('status').filter({ hasText: 'Hesabınız oluşturuldu' })).toBeVisible();
 
   const [call] = api.callsTo('POST', '/api/v1/auth/register');
   expect(call.body).toMatchObject({ email: 'yeni.aday@example.com', privacy_accepted: true, first_name: 'Ece', last_name: 'Deneme' });
@@ -57,7 +57,7 @@ for (const key of ['token_hash', 'access_token']) {
     await page.getByLabel('Yeni şifre', { exact: true }).fill('Yeni-sifre-1');
     await page.getByLabel('Yeni şifre (tekrar)').fill('Yeni-sifre-1');
     await page.getByRole('button', { name: 'Şifreyi güncelle' }).click();
-    await expect(page.getByRole('status')).toContainText('Şifreniz güncellendi');
+    await expect(page.getByRole('status').filter({ hasText: 'Şifreniz güncellendi' })).toBeVisible();
     expect(api.callsTo('POST', '/api/v1/auth/reset-password')[0].body).toEqual({ [key]: 'kod-1234567890', new_password: 'Yeni-sifre-1' });
   });
 }

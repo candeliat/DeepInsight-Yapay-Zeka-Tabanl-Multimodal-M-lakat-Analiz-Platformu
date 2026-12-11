@@ -27,4 +27,16 @@ def _no_rate_limit_or_breach_lookup(monkeypatch):
     from app.core.config import settings
 
     monkeypatch.setattr(rate_limit, "_llm_limiter", rate_limit.SlidingWindowLimiter([]))
+    for group in ("_address_limiters", "_pair_limiters", "_account_limiters"):
+        monkeypatch.setattr(rate_limit, group, {})
     monkeypatch.setattr(settings, "PASSWORD_BREACH_CHECK", False)
+
+
+@pytest.fixture(autouse=True)
+def _no_early_upload_auth(monkeypatch):
+    """Yükleme testleri oturumu dependency_overrides ile taklit eder; gövdeden önceki gerçek
+    token doğrulaması onları 401 ile keserdi (o adımı test_request_guard sınar)."""
+    from unittest.mock import AsyncMock
+    from app.core import request_guard
+
+    monkeypatch.setattr(request_guard, "verify_upload_token", AsyncMock())

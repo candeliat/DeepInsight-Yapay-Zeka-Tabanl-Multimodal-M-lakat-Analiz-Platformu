@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Manrope } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 // İki sesli tipografi sistemi: Fraunces, YZ mülakatçının "konuştuğu" anlarda
@@ -22,11 +23,13 @@ export const metadata: Metadata = {
   description: "AI Destekli Mülakat Simülasyonu",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Sayfalar önceden üretilmez: her yanıtın betikleri kendi nonce'unu taşımalı (bkz. proxy.ts).
+  await connection();
   return (
     <html lang="tr" suppressHydrationWarning>
       <body

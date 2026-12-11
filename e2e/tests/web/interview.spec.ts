@@ -1,8 +1,22 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/api';
 import { CV_ID, EVALUATION_FAILED, FINISH_OK, FIRST_QUESTION, NEXT_QUESTION, JOB_ID, ONGOING_ID, SSE_EVALUATION_FAILED, sseBody } from '../../fixtures/data';
 
 const STREAM = '/api/v1/interview/chat/stream';
 const ANSWER = 'Küçük uygulamada Context yeterli; sık güncellenen durumda Zustand seçerim.';
+
+// Chrome kaydediciyi yük altında start()'tan 1-2 sn sonra gerçekten başlatabiliyor; sabit bir bekleme
+// yerine kaydın ilk gerçek veri parçası beklenir. goto'dan önce çağrılmalı.
+async function trackRecordedBytes(page: Page) {
+  await page.addInitScript(() => {
+    const realStart = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (this: MediaRecorder, ...args: [number?]) {
+      this.addEventListener('dataavailable', (e) => { (window as any).__recBytes = ((window as any).__recBytes ?? 0) + e.data.size; });
+      return realStart.apply(this, args);
+    };
+  });
+  return () => expect.poll(() => page.evaluate(() => (window as any).__recBytes ?? 0), { timeout: 10_000 }).toBeGreaterThan(0);
+}
 
 test.describe('yazılı mülakat (devam)', () => {
   test.beforeEach(async ({ authedPage: page }) => {
@@ -117,6 +131,7 @@ test.describe('görüntülü mülakat', () => {
   });
 
   test('bitince kayıt yüklenir; analiz sıradaysa önündeki iş sayısı gösterilir, bitince sonuçlar açılır', async ({ authedPage: page, api }) => {
+    const recordedData = await trackRecordedBytes(page);
     api.state.consentGranted = true;
     api.on('POST', '/api/v1/interview/start', { json: { interview_id: 'int-new', first_message: FIRST_QUESTION } });
     api.on('POST', '/api/v1/interview/int-new/finish', {
@@ -139,7 +154,7 @@ test.describe('görüntülü mülakat', () => {
     await page.getByRole('button', { name: 'Görüntülü mülakata başla' }).click();
     await expect(page.getByText('Kaydediliyor')).toBeVisible();
     await page.getByPlaceholder('Cevabınızı buraya yazın').fill('Hook kuralları'); // kayıt adayın sırasında akar
-    await page.waitForTimeout(1500); // MediaRecorder birkaç parça üretsin
+    await recordedData();
     await page.getByRole('button', { name: 'Mülakatı Bitir' }).click();
     await page.getByRole('button', { name: 'Bitir', exact: true }).click();
 
@@ -150,6 +165,7 @@ test.describe('görüntülü mülakat', () => {
   });
 
   test('video analizi başarısız olursa sonuç ekranı bunu söyler, "başarıyla entegre edildi" demez', async ({ authedPage: page, api }) => {
+    const recordedData = await trackRecordedBytes(page);
     api.state.consentGranted = true;
     api.on('POST', '/api/v1/interview/start', { json: { interview_id: 'int-new', first_message: FIRST_QUESTION } });
     api.on('POST', '/api/v1/interview/int-new/finish', {
@@ -163,7 +179,7 @@ test.describe('görüntülü mülakat', () => {
     await page.getByRole('button', { name: 'Görüntülü mülakata başla' }).click();
     await expect(page.getByText('Kaydediliyor')).toBeVisible();
     await page.getByPlaceholder('Cevabınızı buraya yazın').fill('Hook kuralları'); // kayıt adayın sırasında akar
-    await page.waitForTimeout(1500);
+    await recordedData();
     await page.getByRole('button', { name: 'Mülakatı Bitir' }).click();
     await page.getByRole('button', { name: 'Bitir', exact: true }).click();
 
@@ -173,11 +189,12 @@ test.describe('görüntülü mülakat', () => {
   });
 
   test('yalnızca adayın sırası kaydedilir: soru okunurken ve yanıt beklenirken kayıt durur', async ({ authedPage: page, api }) => {
+    const recordedData = await trackRecordedBytes(page);
     await page.addInitScript(() => {
       (window as any).__rec = [];
-      for (const name of ['pause', 'resume'] as const) {
+      for (const name of ['start', 'pause', 'resume'] as const) {
         const real = MediaRecorder.prototype[name];
-        MediaRecorder.prototype[name] = function (this: MediaRecorder) { (window as any).__rec.push(name); return real.call(this); };
+        MediaRecorder.prototype[name] = function (this: MediaRecorder, ...args: []) { (window as any).__rec.push(name); return real.apply(this, args); };
       }
       window.speechSynthesis.speak = () => {}; // okuma bitmiyor
     });
@@ -192,15 +209,15 @@ test.describe('görüntülü mülakat', () => {
     await page.goto('/chat');
     await page.getByRole('button', { name: 'Görüntülü mülakata başla' }).click();
     await expect(page.getByText(FIRST_QUESTION)).toBeVisible();
-    expect(await recorded()).toEqual(['pause']);
+    expect(await recorded()).toEqual([]);
     await page.getByPlaceholder('Cevabınızı buraya yazın').fill('Cevap');
-    expect(await recorded()).toEqual(['pause', 'resume']);
-    await page.waitForTimeout(1500);
+    expect(await recorded()).toEqual(['start']);
+    await recordedData();
     await page.getByRole('button', { name: 'Mülakatı Bitir' }).click();
     await page.getByRole('button', { name: 'Bitir', exact: true }).click();
     // Yükleme reddedilirse sonuç ekranı bunu söyler.
     await expect(page.getByRole('status').filter({ hasText: 'Kaydınız yüklenemedi' })).toBeVisible();
-    expect(await recorded()).toEqual(['pause', 'resume', 'pause']);
+    expect(await recorded()).toEqual(['start', 'pause']);
   });
 
   test('kamera izni reddedilirse mülakat analizsiz sürer ve "Kayıt yok" gösterilir', async ({ authedPage: page, api }) => {
@@ -215,5 +232,25 @@ test.describe('görüntülü mülakat', () => {
     await expect(page.getByText(FIRST_QUESTION)).toBeVisible();
     await expect(page.getByText('Kayıt yok')).toBeVisible();
     await expect(page.getByText('Kamera/mikrofon erişimi verilmedi')).toBeVisible();
+  });
+
+  test('kamera ilk denemede meşgulse bir kez daha denenir ve mülakat kayıtla sürer', async ({ authedPage: page, api }) => {
+    await page.addInitScript(() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      let calls = 0;
+      navigator.mediaDevices.getUserMedia = (c) => {
+        (window as any).__gum = ++calls;
+        return calls === 1 ? Promise.reject(new DOMException('busy', 'NotReadableError')) : real(c);
+      };
+    });
+    api.state.consentGranted = true;
+    api.on('POST', '/api/v1/interview/start', { json: { interview_id: 'int-new', first_message: FIRST_QUESTION } });
+
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Görüntülü mülakata başla' }).click();
+    await expect(page.getByText(FIRST_QUESTION)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => (window as any).__gum)).toBe(2);
+    await expect(page.getByText('Kayıt yok')).toHaveCount(0);
+    await expect(page.getByText(/Kamera.*(verilmedi|açılamadı)/)).toHaveCount(0);
   });
 });

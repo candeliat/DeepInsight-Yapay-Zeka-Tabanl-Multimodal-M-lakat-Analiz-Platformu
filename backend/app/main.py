@@ -25,6 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.deployment import deployment_policy  # noqa: E402
+from app.core.request_guard import RequestGuardMiddleware  # noqa: E402
 from app.api.dependencies.path_ids import validate_path_ids  # noqa: E402
 from app.api.routes import interview, auth, users, analytics, question_bank_admin, organizations, cv, jobs, progress, assignments, notifications, pilot, account, admin, feedback  # noqa: E402
 
@@ -51,6 +52,9 @@ app = FastAPI(
     description="Centralized Python Backend for DeepInsight built with FastAPI",
     version="1.0.0"
 )
+
+# CORS'tan önce eklenir, yani içeride kalır: 413/429 yanıtlarını tarayıcı da okuyabilsin.
+app.add_middleware(RequestGuardMiddleware)
 
 # Native mobile clients do not require CORS; web origins must be explicit.
 app.add_middleware(

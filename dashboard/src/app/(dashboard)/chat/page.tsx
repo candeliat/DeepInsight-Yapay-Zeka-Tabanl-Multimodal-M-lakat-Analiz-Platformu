@@ -67,6 +67,8 @@ declare global {
 
 type InterviewState = "SETUP" | "INTERVIEWING" | "ANALYZING" | "RESULTS";
 
+const EMPTY_RECORDING_NOTE = "Kayıtta cevabınız yok; göz teması ve konuşma ölçümleri bu mülakatta yapılmadı.";
+
 export default function InterviewRoomPage() {
   const router = useRouter();
 
@@ -190,11 +192,20 @@ export default function InterviewRoomPage() {
   // ----------------------------------------------------------------------
   const setupCamera = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const constraints = {
         // Yüz ölçümleri için yeterli; daha büyük görüntü yalnızca yüklemeyi ve analizi uzatır.
         video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15 } },
         audio: true,
-      });
+      };
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (error) {
+        // Kamera başka uygulamada açıksa ya da henüz hazır değilse bir kez daha dene; izin reddini tekrarlama.
+        if ((error as DOMException)?.name === "NotAllowedError") throw error;
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      }
       streamRef.current = stream;
       setMediaError(null);
       // videoRef.current burada null olabilir (henüz render edilmediği için),
@@ -209,7 +220,9 @@ export default function InterviewRoomPage() {
       // INTERVIEWING durumuna geçip kamera önizlemesi siyah kalıyordu,
       // kullanıcı neden olduğunu anlamıyordu. Görünür bir banner göster.
       setMediaError(
-        "Kamera/mikrofon erişimi verilmedi. Video/ses analizi olmadan devam edebilirsiniz; tarayıcı izin ayarlarından tekrar açabilirsiniz."
+        (error as DOMException)?.name === "NotAllowedError"
+          ? "Kamera/mikrofon erişimi verilmedi. Video/ses analizi olmadan devam edebilirsiniz; tarayıcı izin ayarlarından tekrar açabilirsiniz."
+          : "Kamera veya mikrofon açılamadı (bulunamadı ya da başka bir uygulama kullanıyor). Video/ses analizi olmadan devam edebilirsiniz."
       );
     }
   };
@@ -221,7 +234,9 @@ export default function InterviewRoomPage() {
   };
 
   // MediaRecorder Kayıt Başlatma
-  const startRecording = () => {
+  // Kaydediciyi hazırlar; kayıt adayın ilk sırasında başlar (resumeRecording).
+  const prepareRecording = () => {
+    mediaRecorderRef.current = null;
     if (!streamRef.current) return;
     recordedChunksRef.current = [];
 
@@ -244,9 +259,8 @@ export default function InterviewRoomPage() {
           recordedChunksRef.current.push(event.data);
         }
       };
-      recorder.start(1000); // 1 saniyelik parçalar halinde kaydet
       mediaRecorderRef.current = recorder;
-      console.log("MediaRecorder arka plan kaydı başlatıldı. Mime:", recorder.mimeType);
+      console.log("MediaRecorder hazır. Mime:", recorder.mimeType);
     } catch (error) {
       console.error("MediaRecorder başlatılamadı:", error);
     }
@@ -258,7 +272,11 @@ export default function InterviewRoomPage() {
     if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.pause();
   };
   const resumeRecording = () => {
-    if (mediaRecorderRef.current?.state === "paused") mediaRecorderRef.current.resume();
+    const recorder = mediaRecorderRef.current;
+    if (recorder?.state === "paused") recorder.resume();
+    // Başlatıp hemen duraklatmak yerine burada başlatılır: Chrome ilk kareden önce duraklatılan
+    // kayıtta bazen görüntüyü hiç yazmıyor.
+    else if (recorder?.state === "inactive") recorder.start(1000); // 1 saniyelik parçalar
   };
   // Okunan son metin; iptal edilen eski okumanın "bitti" olayı kaydı yanlışlıkla başlatmasın.
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -423,8 +441,8 @@ export default function InterviewRoomPage() {
       setInterviewId(data.interview_id);
       setCurrentQuestion(data.first_message);
       
-      // 3. Arka plan video/ses kaydını başlat
-      startRecording();
+      // 3. Video/ses kaydını hazırla
+      prepareRecording();
       
       // 4. Ekrana geç ve soruyu oku
       setCurrentState("INTERVIEWING");
@@ -510,16 +528,17 @@ export default function InterviewRoomPage() {
   // analizinin bitmesini bekle (polling). Hem streaming hem (varsa) eski
   // non-streaming akış tarafından paylaşılır.
   const finalizeInterview = useCallback((evaluationData: EvaluationData | null) => {
-    stopCamera();
-
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null; // sonuç seslendirmesi biten kaydı yeniden başlatmasın
+    if (recorder && recorder.state !== "inactive") {
       setCurrentState("ANALYZING");
 
-      mediaRecorderRef.current.onstop = async () => {
-        const mimeType = mediaRecorderRef.current?.mimeType || "video/webm";
+      recorder.onstop = async () => {
+        stopCamera();
+        const mimeType = recorder.mimeType || "video/webm";
         const blob = new Blob(recordedChunksRef.current, { type: mimeType });
         if (!blob.size) {
-          setAnalysisNote("Kayıtta cevabınız yok; göz teması ve konuşma ölçümleri bu mülakatta yapılmadı.");
+          setAnalysisNote(EMPTY_RECORDING_NOTE);
           setEvaluation(evaluationData);
           setCurrentState("RESULTS");
           return;
@@ -539,8 +558,11 @@ export default function InterviewRoomPage() {
         }
       };
 
-      mediaRecorderRef.current.stop();
+      // Kamera onstop'ta, son parça yazıldıktan sonra kapanır; hemen kapanırsa son parça kaybolabiliyor.
+      recorder.stop();
     } else {
+      stopCamera();
+      if (recorder) setAnalysisNote(EMPTY_RECORDING_NOTE);
       setEvaluation(evaluationData);
       setCurrentState("RESULTS");
     }

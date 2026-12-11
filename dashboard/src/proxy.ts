@@ -1,8 +1,49 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-// This function can be marked `async` if using `await` inside
+const isDev = process.env.NODE_ENV !== 'production';
+const apiOrigin = new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').origin;
+
+/**
+ * Sayfaya dışarıdan betik sızsa bile çalışmasın ve veri başka bir adrese gönderilemesin:
+ * yalnızca kendi dosyalarımız ve o yanıta özel nonce taşıyan satır içi betikler çalışır.
+ */
+function contentSecurityPolicy(nonce: string) {
+  return [
+    "default-src 'self'",
+    // Geliştirme sunucusu (React Refresh) eval ve websocket kullanır.
+    `script-src 'self' 'nonce-${nonce}'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    // Geri bildirim ekran görüntüleri Supabase'in imzalı adreslerinden gelir.
+    "img-src 'self' data: blob: https://*.supabase.co",
+    "font-src 'self' data:",
+    "media-src 'self' blob:",
+    `connect-src 'self' ${apiOrigin}${isDev ? ' ws:' : ''}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
 export function proxy(request: NextRequest) {
+  const csp = contentSecurityPolicy(btoa(crypto.randomUUID()));
+  // Çatı, nonce'u istek başlığındaki politikadan okuyup kendi satır içi betiklerine ekler.
+  const headers = new Headers(request.headers);
+  headers.set('content-security-policy', csp);
+
+  const response = route(request, headers);
+  response.headers.set('Content-Security-Policy', csp);
+  response.headers.set('X-Frame-Options', 'DENY');
+  response.headers.set('X-Content-Type-Options', 'nosniff');
+  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  response.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()');
+  if (!isDev) response.headers.set('Strict-Transport-Security', 'max-age=31536000');
+  return response;
+}
+
+function route(request: NextRequest, headers: Headers) {
+  const next = () => NextResponse.next({ request: { headers } });
   const token = request.cookies.get('token')?.value;
   const { pathname } = request.nextUrl;
 
@@ -17,7 +58,7 @@ export function proxy(request: NextRequest) {
   const isOpenPage = ['/gizlilik', '/forgot-password', '/reset-password'].some((p) => pathname.startsWith(p));
 
   if (isPublicAsset || isOpenPage) {
-    return NextResponse.next();
+    return next();
   }
 
   // If no token exists, the user is unauthenticated
@@ -27,7 +68,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.redirect(new URL('/login', request.url));
     }
     // Let them stay on public/auth pages
-    return NextResponse.next();
+    return next();
   }
 
   // If token exists (authenticated), prevent access to login/register
@@ -40,7 +81,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }
 
-  return NextResponse.next();
+  return next();
 }
 
 // Ensure the proxy only runs for paths underneath

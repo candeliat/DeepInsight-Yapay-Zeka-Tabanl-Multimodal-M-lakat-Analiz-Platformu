@@ -12,7 +12,7 @@ test.describe('Kurumlarım', () => {
     await page.goto('/organizations');
     await expect(page.getByText('Yeni Akademi sizi öğrenci olarak davet etti')).toBeVisible();
     await page.getByRole('button', { name: 'Kabul et' }).click();
-    await expect(page.getByRole('status')).toContainText('"Yeni Akademi" kurumuna katıldınız.');
+    await expect(page.getByRole('status').filter({ hasText: '"Yeni Akademi" kurumuna katıldınız.' })).toBeVisible();
     await expect(page.getByText('Yeni Akademi', { exact: true })).toBeVisible();
     expect(api.callsTo('POST', '/api/v1/organizations/invites/inv-1/accept')).toHaveLength(1);
   });
@@ -20,7 +20,7 @@ test.describe('Kurumlarım', () => {
   test('davet reddedilince kaybolur', async ({ authedPage: page, api }) => {
     await page.goto('/organizations');
     await page.getByRole('button', { name: 'Reddet' }).click();
-    await expect(page.getByRole('status')).toContainText('Davet reddedildi.');
+    await expect(page.getByRole('status').filter({ hasText: 'Davet reddedildi.' })).toBeVisible();
     await expect(page.getByText('sizi öğrenci olarak davet etti')).toHaveCount(0);
     expect(api.callsTo('POST', '/api/v1/organizations/invites/inv-1/decline')).toHaveLength(1);
   });
@@ -36,7 +36,7 @@ test.describe('Kurumlarım', () => {
 
     await page.getByLabel('Davet kodu').fill('KATIL-2026');
     await join.click();
-    await expect(page.getByRole('status')).toContainText('"Katılım Akademisi" kurumuna katıldınız.');
+    await expect(page.getByRole('status').filter({ hasText: '"Katılım Akademisi" kurumuna katıldınız.' })).toBeVisible();
     expect(api.callsTo('POST', '/api/v1/organizations/join').map((c) => c.body.invite_code)).toEqual(['YANLIS', 'KATIL-2026']);
   });
 
@@ -121,7 +121,7 @@ test.describe('kurum paneli (yönetici)', () => {
     await page.getByRole('button', { name: /Kodu yenile|Yenile/ }).first().click();
     await page.getByRole('button', { name: 'Yenile', exact: true }).click();
     await expect(page.getByText('BOOT-YENI')).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('Yeni davet kodu oluşturuldu');
+    await expect(page.getByRole('status').filter({ hasText: 'Yeni davet kodu oluşturuldu' })).toBeVisible();
     expect(api.callsTo('POST', `/api/v1/organizations/${ORG_ADMIN}/invite-code/rotate`)).toHaveLength(1);
   });
 

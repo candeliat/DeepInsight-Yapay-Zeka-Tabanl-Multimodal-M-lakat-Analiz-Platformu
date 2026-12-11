@@ -94,8 +94,10 @@ def test_general_limit_is_readable_by_the_browser(monkeypatch):
 
 
 def test_security_headers_on_api_responses():
-    headers = TestClient(app).get("/api/v1/cv").headers
-    assert headers["x-content-type-options"] == "nosniff" and headers["cache-control"] == "no-store"
+    for path in ("/api/v1/cv", "/"):
+        headers = TestClient(app).get(path).headers
+        assert headers["x-content-type-options"] == "nosniff" and headers["cache-control"] == "no-store"
+        assert headers["cross-origin-resource-policy"] == "same-origin"
 
 
 def test_anonymous_upload_is_rejected_before_the_body_is_read(monkeypatch):

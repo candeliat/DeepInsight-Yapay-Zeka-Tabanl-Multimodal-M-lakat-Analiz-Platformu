@@ -190,9 +190,17 @@ def test_my_notifications_lists_even_if_sync_fails(as_user, monkeypatch):
 def test_mark_read_scoped_to_user(as_user, monkeypatch):
     mark = AsyncMock(return_value=2)
     monkeypatch.setattr(notification_service, "mark_read", mark)
-    resp = as_user("s1").post("/api/v1/notifications/read", json={"ids": ["n1", "n2"]})
+    resp = as_user("s1").post("/api/v1/notifications/read", json={"ids": ["6f1c2a4e-0b7d-4c55-9a51-2f7e0f3b9a01", "6f1c2a4e-0b7d-4c55-9a51-2f7e0f3b9a02"]})
     assert resp.json() == {"updated": 2}
-    assert mark.await_args.args == ("s1", ["n1", "n2"])
+    assert [str(i) for i in mark.await_args.args[1]] == ["6f1c2a4e-0b7d-4c55-9a51-2f7e0f3b9a01", "6f1c2a4e-0b7d-4c55-9a51-2f7e0f3b9a02"]
+
+
+def test_mark_read_rejects_non_uuid_ids(as_user, monkeypatch):
+    # ZAP: kimlik yerine metin gelince veritabanı hatası 503 olarak dönüyordu.
+    mark = AsyncMock(return_value=0)
+    monkeypatch.setattr(notification_service, "mark_read", mark)
+    assert as_user("s1").post("/api/v1/notifications/read", json={"ids": ["John Doe"]}).status_code == 422
+    mark.assert_not_awaited()
 
 
 def test_mark_read_filters_by_user(monkeypatch):

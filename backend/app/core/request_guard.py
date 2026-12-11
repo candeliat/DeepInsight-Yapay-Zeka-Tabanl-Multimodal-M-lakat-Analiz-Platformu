@@ -29,6 +29,8 @@ SECURITY_HEADERS = {
     "Strict-Transport-Security": "max-age=31536000",
     # Yanıtlar kişisel veri taşır; ara sunucu ve tarayıcı önbelleğinde kalmasın.
     "Cache-Control": "no-store",
+    # JSON yanıtları başka sitelere <script>/<img> ile gömülemesin (fetch/CORS bundan etkilenmez).
+    "Cross-Origin-Resource-Policy": "same-origin",
 }
 
 
@@ -61,7 +63,7 @@ class RequestGuardMiddleware:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not path.startswith(API_PREFIX):
+        if scope["type"] != "http" or not (path.startswith(API_PREFIX) or path == "/"):
             if scope["type"] == "http" and path.rstrip("/") == "/analysis/login":
                 # Gradio analiz ekranının tek ortak şifresi denenerek bulunamasın.
                 try:

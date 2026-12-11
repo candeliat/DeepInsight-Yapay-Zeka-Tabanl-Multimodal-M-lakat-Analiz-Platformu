@@ -34,7 +34,8 @@ _LOCAL_ALGS = {"ES256", "RS256", "EdDSA"}
 # Sunucu saatleri arasındaki küçük kayma: yeni yenilenen bir token'ın iat'i makine saatinden
 # birkaç saniye ileride olabiliyor; paysız doğrulama tam oturum yenilemesinde 401 veriyordu.
 _CLOCK_SKEW = 60
-_jwks: Dict[str, Any] = {"keys": {}, "fetched_at": 0.0}
+# -inf: hiç çekilmedi. 0.0 olsaydı yeni açılan makinede (monotonic saat küçükken) önbellek taze sayılırdı.
+_jwks: Dict[str, Any] = {"keys": {}, "fetched_at": float("-inf")}
 # Yenilemeyi tek istek yapar: kilit yokken önbellek süresi dolduğu anda gelen her istek ayrı ayrı
 # JWKS çekiyordu; yük testinde (50 eşzamanlı aday) bunlar başarısız olup Supabase Auth'a düşüyor,
 # 60 sn'ye varan gecikme ve 503 üretiyordu.

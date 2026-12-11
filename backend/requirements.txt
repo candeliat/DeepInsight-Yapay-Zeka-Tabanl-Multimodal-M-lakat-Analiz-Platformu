@@ -10,7 +10,7 @@ python-multipart==0.0.32
 python-dotenv==1.2.3
 httpx==0.28.1
 supabase==2.31.0
-PyJWT==2.14.0  # erişim token'ının yerel (JWKS) doğrulaması
+PyJWT==2.15.0  # erişim token'ının yerel (JWKS) doğrulaması
 cryptography==50.0.1  # ES256 imza doğrulaması
 openai==3.14.1
 numpy==2.5.3

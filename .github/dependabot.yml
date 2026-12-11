@@ -1,0 +1,78 @@
+# Bağımlılık güncellemeleri. Güvenlik açığı düzeltmeleri (Dependabot security updates) depo
+# ayarından ayrıca açıktır ve bu takvimden bağımsız, hemen PR açar.
+# Haftalık sürüm güncellemeleri gruplanır: her klasör için tek PR. Büyük sürüm (major) atlamaları
+# elle yapılır; özellikle mobil Expo SDK'ya bağlı paketler `npx expo install --fix` ile uyumlu
+# sürümlere çekilmelidir, tek tek yükseltmek uygulamayı bozar.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      backend:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /dashboard
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      dashboard:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      e2e:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Mobil: Expo SDK sürümleri birbirine kilitli; yalnızca Expo'ya bağlı olmayan paketler
+  # haftalık güncellenir. SDK yükseltmesi elle yapılır.
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      mobile:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-navigation/*"
+      - dependency-name: "@types/react"
+      - dependency-name: "eslint-config-expo"
+      - dependency-name: "typescript"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

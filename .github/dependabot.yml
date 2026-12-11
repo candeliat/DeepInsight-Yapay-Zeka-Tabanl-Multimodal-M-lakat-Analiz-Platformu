@@ -17,6 +17,10 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # supabase istemcisi httpx sürümünü sınırlar (supabase 2.34: httpx<0.29); httpx'i
+      # supabase'ten bağımsız yükseltmek kurulumu bozar.
+      - dependency-name: "httpx"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /dashboard

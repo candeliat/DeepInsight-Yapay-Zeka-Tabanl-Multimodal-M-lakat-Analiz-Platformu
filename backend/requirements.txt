@@ -2,18 +2,18 @@
 # CI'da aynı sonucu verir. Güncellemek için sürümü burada değiştirip testleri çalıştırın.
 
 # --- API ---
-fastapi==0.141.1
-uvicorn==0.53.0
-pydantic==2.13.5
-email-validator==2.3.0
-python-multipart==0.0.32
-python-dotenv==1.2.3
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+email-validator==2.4.0
+python-multipart==0.0.34
+python-dotenv==1.2.4
 httpx==0.28.1
-supabase==2.31.0
-PyJWT==2.15.0  # erişim token'ının yerel (JWKS) doğrulaması
-cryptography==50.0.1  # ES256 imza doğrulaması
-openai==3.14.1
-numpy==2.5.3
+supabase==2.34.1
+PyJWT==2.15.1  # erişim token'ının yerel (JWKS) doğrulaması
+cryptography==50.0.2  # ES256 imza doğrulaması
+openai==3.66.0
+numpy==2.5.5
 scipy==1.18.1  # pilot raporu: eşleştirilmiş t-testi / Wilcoxon
 
 # --- CV metni ---
@@ -24,18 +24,18 @@ gradio_client==2.7.2  # optional HF analysis backend; imported only when enabled
 # --- Ağır ML paketleri (video/ses analizi, OCR, yerel embedding) ---
 # Kodda yalnızca kullanıldıkları anda import edilir; CI bunları kurmaz
 # (bkz. .github/workflows/backend.yml).
-deepface==0.0.101
+deepface==0.0.105
 # DeepFace TensorFlow'u sürümsüz çeker; 2.16+ Keras 3 ile gelir ve DeepFace eski API için tf-keras ister
 # (yoksa import ValueError). Sürümler birlikte sabit: tf-keras, tensorflow ile aynı sürüm olmalı.
-tensorflow==2.21.0
-tf-keras==2.21.0
+tensorflow==2.22.0
+tf-keras==2.22.0
 # Duygu analizinde yüz bulucu (analytics.EMOTION_FACE_DETECTOR); DeepFace bağımlılığı, burada sabitlenir.
 mtcnn==1.0.0
-mediapipe==1.0.1
+mediapipe==1.3.0
 openai-whisper==20250625
-librosa==1.0.0
+librosa==1.0.1
 soundfile==0.14.0
-imageio-ffmpeg==0.6.0
-sentence-transformers==6.0.1
+imageio-ffmpeg==0.8.2
+sentence-transformers==6.3.0
 easyocr==1.7.2
-opencv-python-headless==5.0.0.93
+opencv-python-headless==5.1.0.95

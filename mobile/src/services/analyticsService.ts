@@ -1,5 +1,4 @@
 import { api } from '../config/api';
-import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
 import { getStorageItemAsync } from '../utils/storage';
 

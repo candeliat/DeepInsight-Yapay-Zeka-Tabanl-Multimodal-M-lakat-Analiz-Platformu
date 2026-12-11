@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 from typing import Any, Dict, Optional
@@ -34,6 +35,10 @@ _LOCAL_ALGS = {"ES256", "RS256", "EdDSA"}
 # birkaç saniye ileride olabiliyor; paysız doğrulama tam oturum yenilemesinde 401 veriyordu.
 _CLOCK_SKEW = 60
 _jwks: Dict[str, Any] = {"keys": {}, "fetched_at": 0.0}
+# Yenilemeyi tek istek yapar: kilit yokken önbellek süresi dolduğu anda gelen her istek ayrı ayrı
+# JWKS çekiyordu; yük testinde (50 eşzamanlı aday) bunlar başarısız olup Supabase Auth'a düşüyor,
+# 60 sn'ye varan gecikme ve 503 üretiyordu.
+_jwks_lock = asyncio.Lock()
 
 
 async def _fetch_jwks() -> None:
@@ -50,13 +55,23 @@ async def _fetch_jwks() -> None:
     _jwks["keys"], _jwks["fetched_at"] = keys, time.monotonic()
 
 
+def _jwks_needs_refresh(kid: str) -> bool:
+    now = time.monotonic()
+    if now - _jwks.get("failed_at", float("-inf")) < _JWKS_MIN_REFRESH:
+        return False  # az önce başarısız oldu: eldeki anahtarlarla devam, sunucuyu sıkıştırma
+    age = now - _jwks["fetched_at"]
+    return age > _JWKS_TTL or (kid not in _jwks["keys"] and age > _JWKS_MIN_REFRESH)
+
+
 async def _signing_key(kid: str):
-    age = time.monotonic() - _jwks["fetched_at"]
-    if age > _JWKS_TTL or (kid not in _jwks["keys"] and age > _JWKS_MIN_REFRESH):
-        try:
-            await _fetch_jwks()
-        except Exception as e:
-            logger.warning("JWKS alınamadı, Supabase Auth ile doğrulanacak: %s", e)
+    if _jwks_needs_refresh(kid):
+        async with _jwks_lock:
+            if _jwks_needs_refresh(kid):  # beklerken başka istek yenilemiş olabilir
+                try:
+                    await _fetch_jwks()
+                except Exception as e:
+                    _jwks["failed_at"] = time.monotonic()
+                    logger.warning("JWKS alınamadı, eldeki anahtarlarla devam (%s): %r", len(_jwks["keys"]), e)
     return _jwks["keys"].get(kid)
 
 

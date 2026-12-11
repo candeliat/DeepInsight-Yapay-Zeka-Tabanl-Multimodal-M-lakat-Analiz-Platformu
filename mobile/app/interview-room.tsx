@@ -23,7 +23,7 @@ import { Colors } from '../src/constants/Colors';
 import { FontFamilies } from '../src/constants/Fonts';
 import { speechLanguage, useInterviewStore } from '../src/store/interviewStore';
 import { StarCoachingCard } from '../src/components/StarCoaching';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 import { analyticsService } from '../src/services/analyticsService';
 
 // ─── Animasyonlu Ses Dalgası (React.memo ile gereksiz render önlendi) ───────
@@ -424,7 +424,7 @@ export default function InterviewRoomScreen() {
   if (uploading) {
     return (
       <View style={styles.uploadingContainer}>
-        <StatusBar barStyle="light-content" backgroundColor="#0a0f1c" />
+        <StatusBar barStyle="light-content" />
         <View style={styles.uploadingCard}>
           <ActivityIndicator size="large" color={Colors.primary} />
           <Text style={styles.uploadingTitle}>Mülakat Kaydı İşleniyor</Text>
@@ -441,7 +441,7 @@ export default function InterviewRoomScreen() {
 
   return (
     <View style={styles.interviewRoot}>
-      <StatusBar barStyle="light-content" backgroundColor="#0a0f1c" />
+      <StatusBar barStyle="light-content" />
 
       <SafeAreaView style={styles.interviewTopBar}>
         <View style={styles.topBarInner}>

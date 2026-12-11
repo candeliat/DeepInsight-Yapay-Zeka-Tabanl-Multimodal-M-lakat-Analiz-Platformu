@@ -44,7 +44,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'grid' : 'grid-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -57,7 +57,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'school' : 'school-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -70,7 +70,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'bar-chart' : 'bar-chart-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}
@@ -83,7 +83,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'person' : 'person-outline'}
               size={22}
-              color={color}
+              color={color as string}
             />
           ),
         }}

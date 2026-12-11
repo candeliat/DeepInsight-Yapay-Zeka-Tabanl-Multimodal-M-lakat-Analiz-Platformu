@@ -45,7 +45,7 @@ export function Screen({
   const router = useRouter();
   return (
     <SafeAreaView style={s.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
+      <StatusBar barStyle="dark-content" />
       {back && (
         <View style={s.topBar}>
           <TouchableOpacity onPress={() => router.back()} style={s.backBtn} accessibilityLabel="Geri" hitSlop={10}>

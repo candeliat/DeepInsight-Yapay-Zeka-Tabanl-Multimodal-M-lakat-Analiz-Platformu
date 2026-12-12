@@ -45,16 +45,19 @@ jobs:
             backend/requirements.txt
             backend/requirements-dev.txt
 
-      # Video/ses/OCR/yerel embedding modelleri (deepface, mediapipe, whisper, librosa, easyocr,
+      # Video/OCR/yerel embedding modelleri (deepface, mediapipe, whisper, easyocr,
       # sentence-transformers) TensorFlow/PyTorch getirir ve birkaç GB'tır. Kodda yalnızca
       # kullanıldıkları anda import edilirler ve testler bu yolları taklit eder; CI'da kurulmaz.
+      # librosa ve soundfile hafiftir (PyTorch gerektirmez) ve kurulur, böylece
+      # tests/test_recording_analysis.py içindeki duraksama/konuşma süresi testleri atlanmaz.
       - name: Bağımlılıklar (ağır ML paketleri hariç)
         run: |
-          grep -vE '^(deepface|tensorflow|tf-keras|mtcnn|mediapipe|openai-whisper|librosa|sentence-transformers|easyocr|soundfile|imageio-ffmpeg)\b' \
+          grep -vE '^(deepface|tensorflow|tf-keras|mtcnn|mediapipe|openai-whisper|sentence-transformers|easyocr|imageio-ffmpeg)\b' \
             requirements.txt > "$RUNNER_TEMP/requirements-ci.txt"
           cat "$RUNNER_TEMP/requirements-ci.txt"
           python -m pip install --upgrade pip
           pip install -r "$RUNNER_TEMP/requirements-ci.txt" $(grep -E "^pytest" requirements-dev.txt)
 
+      # -rs: atlanan testler ve nedenleri günlükte görünür.
       - name: pytest
-        run: python -m pytest tests -q -p no:cacheprovider
+        run: python -m pytest tests -q -p no:cacheprovider -rs

@@ -2,7 +2,7 @@
 gradio==6.31.0
 # Version is pinned by the Space platform itself; our own pin conflicts when it moves.
 spaces
-torch==2.9.1
+torch==2.13.0
 openai-whisper==20250625
 tensorflow==2.21.0
 tf-keras==2.21.0

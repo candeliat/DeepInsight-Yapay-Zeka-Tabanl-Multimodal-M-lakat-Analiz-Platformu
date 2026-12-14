@@ -2,7 +2,7 @@
 # CI'da aynı sonucu verir. Güncellemek için sürümü burada değiştirip testleri çalıştırın.
 
 # --- API ---
-fastapi==0.165.2
+fastapi==0.167.0
 uvicorn==0.56.0
 pydantic==2.14.4
 email-validator==2.4.0
@@ -24,7 +24,7 @@ gradio_client==2.7.2  # optional HF analysis backend; imported only when enabled
 # --- Ağır ML paketleri (video/ses analizi, OCR, yerel embedding) ---
 # Kodda yalnızca kullanıldıkları anda import edilir; CI bunları kurmaz
 # (bkz. .github/workflows/backend.yml).
-deepface==0.0.105
+deepface==0.0.106
 # DeepFace TensorFlow'u sürümsüz çeker; 2.16+ Keras 3 ile gelir ve DeepFace eski API için tf-keras ister
 # (yoksa import ValueError). Sürümler birlikte sabit: tf-keras, tensorflow ile aynı sürüm olmalı.
 tensorflow==2.22.0

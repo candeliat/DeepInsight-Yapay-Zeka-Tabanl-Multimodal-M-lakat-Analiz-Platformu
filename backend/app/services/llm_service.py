@@ -10,7 +10,7 @@ from contextvars import ContextVar
 from typing import Any, Callable, Dict, Optional
 from urllib.parse import urlsplit
 
-from openai import AsyncOpenAI, RateLimitError, NotFoundError, APIStatusError
+from openai import AsyncOpenAI, RateLimitError
 from pydantic import BaseModel, field_validator
 
 from app.core.config import settings
@@ -236,40 +236,43 @@ class LLMService:
     # NVIDIA build.nvidia.com API kataloğunda GERÇEK canlı istekle doğrulanmış
     # modeller (GET /v1/models listesindeki birçok model bu anahtarla 404
     # veriyor ya da 60sn+ timeout'a giriyor — sadece fiilen çalışanlar burada).
-    # Reasoning modelleri önce ayrı bir reasoning kanalında düşünüp sonra content
-    # üretiyor — max_tokens düşük olursa content boş/null dönebilir (bkz.
-    # get_next_question/get_final_evaluation'daki yüksek max_tokens değerleri).
-    # 2026-10-21 yoklaması: nemotron-3-super-120b 404 (katalogdan kaldırıldı, zincirden
-    # çıkarıldı); ultra-550b JSON ~5 sn, akışta ilk parça ~3,5 sn; lightning-30b ~12 sn
-    # (yalnızca yüksek max_tokens ile içerik üretiyor); gpt-oss-20b o gün 45 sn+ zaman
-    # aşımındaydı ama daha önce kararlıydı, yedek olarak duruyor.
+    # 2026-12-17 ölçümü (scripts/llm_olcum.py, uygulamanın kendi promptları, düşünme kapalı):
+    # üç model de beş işin hepsinde 6/6; CV profili medyan qwen 9 sn, super-vl 7 sn, ultra 16 sn.
+    # İstenen uzunlukta ön yazıyı yalnızca qwen yazdı. Çıkarılanlar: gpt-oss-20b (410,
+    # katalogdan kaldırıldı), lightning-30b (orta ve güçlü adaya aynı puanı verdi, soruyu bozdu).
+    # Listeyi değiştirmeden önce aynı betikle ölçün.
     FREE_MODELS = [
+        "qwen/qwen4-35b-a3b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
         "nvidia/nemotron-3-ultra-550b-a55b",
-        "openai/gpt-oss-20b",
-        "nvidia/nemotron-3.5-lightning-30b-a3b",
     ]
+    # Belirli bir iş için öne alınan modeller (kalanlar FREE_MODELS sırasıyla arkadan gelir).
+    # Değerlendirme: ultra aynı cevaplara her denemede aynı puanı verdi; super-vl ona en yakın
+    # puanlayan model. Adayların puanları modele göre oynamasın diye sıra burada sabit.
+    PREFERRED_MODELS = {
+        "evaluation": ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-super-vl-120b-a12b"],
+    }
     # Bu anahtarla denenen diğer modellerin büyük kısmı erişilemez olduğu için
     # şu an doğrulanmış ekstra bir model yok. Yeni bir model doğrulandığında
     # buraya eklenip ENABLE_PAID_MODEL_FALLBACK=true ile etkinleştirilebilir.
     PAID_FALLBACK_MODELS = []
-    # response_format={"type": "json_object"} verildiğinde boş content dönen modeller
-    # (NVIDIA'da gpt-oss-20b: ~35 token, finish_reason=stop, reasoning de yok — canlı
-    # llm_usage'da değerlendirme 0/4, CV profili 0/3). Bunlara JSON modu gönderilmez;
-    # prompt zaten yalnızca JSON istiyor ve _extract_json_object metinden ayıklıyor.
-    JSON_MODE_UNSUPPORTED = {"openai/gpt-oss-20b"}
+    # response_format={"type": "json_object"} verildiğinde boş content dönen modeller buraya
+    # yazılır; onlara JSON modu gönderilmez, JSON metinden ayıklanır (_extract_json_object).
+    JSON_MODE_UNSUPPORTED: set[str] = set()
 
-    DIRECT_OUTPUT_PURPOSES = {
-        "cv_profile", "question", "question_from_bank", "question_candidate",
-        "question_stream", "question_from_bank_stream",
+    # "Düşünme" kapatılan modeller. Açıkken düşünme metni max_tokens ve süre payını yiyor:
+    # aynı ölçümde lightning ilan ve ön yazıda 0/4 kaldı, ultra değerlendirmesi 17 sn'ye
+    # çıktı ve puanları daha oynaktı.
+    THINKING_DISABLED = {
+        "qwen/qwen4-35b-a3b",
+        "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "nvidia/nemotron-3-ultra-550b-a55b",
     }
 
     @classmethod
-    def _generation_options(cls, model: str, purpose: str) -> dict:
-        # Keep the short-response budget for visible output, on NIM models
-        # whose documented chat template supports disabling thinking.
-        if (purpose in cls.DIRECT_OUTPUT_PURPOSES
-                and urlsplit(settings.LLM_BASE_URL).hostname == "integrate.api.nvidia.com"
-                and model in {"nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-lightning-30b-a3b"}):
+    def _generation_options(cls, model: str) -> dict:
+        # chat_template_kwargs NVIDIA NIM'e özgüdür; başka sağlayıcıya gönderilmez.
+        if urlsplit(settings.LLM_BASE_URL).hostname == "integrate.api.nvidia.com" and model in cls.THINKING_DISABLED:
             return {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
         return {}
 
@@ -344,13 +347,15 @@ class LLMService:
     # Ortak model zinciri: devre kesici + yedek modele geçiş + kullanım kaydı
     # ------------------------------------------------------------------
 
-    def _available_models(self) -> list[str]:
+    def _available_models(self, purpose: str | None = None) -> list[str]:
         """Denenecek modeller: devresi kapalı olanlar asıl sırasıyla önce, açık (soğumakta)
         olanlar en son ve en erken açılacak olan önde. Hepsinin devresi açıksa sağlayıcı
         genel olarak bozuktur: yalnızca en erken açılacak model denenir (her model için
         LLM_ATTEMPT_MAX_DURATION beklemek yerine tek deneme). İstek asla yalnızca devre
         kesici yüzünden düşmez."""
         models = self._fallback_models()
+        preferred = [m for m in self.PREFERRED_MODELS.get(purpose, []) if m in models]
+        models = preferred + [m for m in models if m not in preferred]
         healthy = [m for m in models if self._breaker.allows(m)]
         cooling = sorted((m for m in models if m not in healthy), key=self._breaker.reopens_at)
         return healthy + cooling if healthy else cooling[:1]
@@ -361,9 +366,9 @@ class LLMService:
         self._record_failure(model_name)
         status = getattr(error, "status_code", None)
         transient = isinstance(error, (asyncio.TimeoutError, TimeoutError, RateLimitError)) or bool(status and status >= 500)
-        # 404 (model kaldırılmış) da modelin kullanılamadığını gösterir; boş/bozuk içerik ise
+        # 404/410 (model kaldırılmış) da modelin kullanılamadığını gösterir; boş/bozuk içerik ise
         # isteğe özgüdür, modeli devreden çıkarmaz.
-        if transient or isinstance(error, NotFoundError):
+        if transient or status in (404, 410):
             if self._breaker.failure(model_name):
                 logger.warning(
                     "[LLMService] '%s' üst üste başarısız; %.0f sn boyunca sona alınıyor (devre açık).",
@@ -391,7 +396,7 @@ class LLMService:
         LLM_ATTEMPT_MAX_DURATION ile sınırlar, `parse` yanıtı doğrular (boş/bozuk yanıt =
         başarısız deneme). Hepsi başarısızsa LLMUnavailable fırlatır."""
         last_error: Exception | None = None
-        for i, model_name in enumerate(self._available_models()):
+        for i, model_name in enumerate(self._available_models(purpose)):
             self._record_attempt(model_name)
             started = time.monotonic()
             try:
@@ -401,7 +406,7 @@ class LLMService:
                 }
                 if json_mode and model_name not in self.JSON_MODE_UNSUPPORTED:
                     kwargs["response_format"] = {"type": "json_object"}
-                kwargs.update(self._generation_options(model_name, purpose))
+                kwargs.update(self._generation_options(model_name))
                 if attempt_timeout and attempt_timeout > settings.LLM_REQUEST_TIMEOUT:
                     # Akışsız istekte httpx okuma sınırı tüm cevabı kapsar; deneme sınırından kısa kalmasın.
                     kwargs["timeout"] = attempt_timeout
@@ -636,7 +641,7 @@ class LLMService:
             messages.append({"role": "user", "content": message})
 
         last_error: Exception | None = None
-        for i, model_name in enumerate(self._available_models()):
+        for i, model_name in enumerate(self._available_models(purpose)):
             self._record_attempt(model_name)
             started = False
             usage_info = None
@@ -651,7 +656,7 @@ class LLMService:
                     max_tokens=max_tokens,
                     stream=True,
                     stream_options={"include_usage": True},
-                    **self._generation_options(model_name, purpose),
+                    **self._generation_options(model_name),
                 )
                 try:
                     async for chunk in stream:

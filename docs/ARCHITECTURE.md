@@ -127,12 +127,14 @@ sorularından, verilen sırayla kurulur.
 
 ### Dil modeli çağrıları
 
-Tüm çağrılar `llm_service` üzerinden: modeller sırayla denenir (`nemotron-3-ultra-550b-a55b` →
-`gpt-oss-20b` → `nemotron-3.5-lightning-30b-a3b`); üst üste hatada model başına devre kesici devreye girer.
-Zincir NVIDIA kataloğunda canlı istekle doğrulanan modellerden oluşur; katalogdan kaldırılan model 404 verir
-ve zincirden çıkarılmalıdır. Kullanıcıya sağlayıcının ham hatası değil, genel bir "servise ulaşılamıyor" mesajı döner.
-`gpt-oss-20b` JSON modunda boş yanıt döndüğü için ona JSON modu gönderilmez, JSON metinden
-ayıklanır. Deneme süresi genel 30 sn, yapılandırılmış çıktıda 60 sn, ön yazıda 110 sn. Her deneme
+Tüm çağrılar `llm_service` üzerinden: modeller sırayla denenir (`qwen4-35b-a3b` →
+`nemotron-3.5-super-vl-120b-a12b` → `nemotron-3-ultra-550b-a55b`); mülakat değerlendirmesinde puanlar
+tutarlı kalsın diye sıra `ultra` → `super-vl` → `qwen4`'tür (`PREFERRED_MODELS`). Üst üste hatada model
+başına devre kesici devreye girer. NVIDIA modelleri katalogdan haber vermeden kaldırabiliyor (404/410):
+zinciri değiştirmeden önce adayları `scripts/llm_olcum.py` ile ölçün. Modellerin "düşünme" adımı kapalıdır;
+açıkken token ve süre payını yiyip yanıtı boş ya da yarım bırakıyordu. Kullanıcıya sağlayıcının ham hatası
+değil, genel bir "servise ulaşılamıyor" mesajı döner. Deneme süresi genel 30 sn, yapılandırılmış çıktıda
+60 sn, ön yazıda 45 sn. Her deneme
 `llm_usage`'a yazılır; istek bağlamı (`bind_usage_context`) mülakatı ve kurumu ekler. Hangi
 özelliğin hangi amaç (purpose) adıyla kayıt düştüğü `org_usage_service.PURPOSES`'ta tek yerde
 tutulur ve admin panelindeki envanter buradan üretilir.

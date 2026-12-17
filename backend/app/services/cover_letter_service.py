@@ -23,8 +23,8 @@ logger = logging.getLogger(__name__)
 LANGUAGES = {"tr", "en"}
 TONES = {"resmi", "samimi"}
 MAX_NOTE = 500
-# Uzun metin + reasoning: canlıda gpt-oss-20b 40-60 sn sürdü ve 60 sn'lik genel sınıra takıldı.
-ATTEMPT_TIMEOUT = 110
+# Ön yazı düşünme kapalıyken 5-16 sn sürüyor; takılan modelde kullanıcıyı uzun bekletmeden yedeğe geçilir.
+ATTEMPT_TIMEOUT = 45
 
 _GREETING = {"tr": "Sayın İşe Alım Ekibi,", "en": "Dear Hiring Team,"}
 _CLOSING = {"tr": "Saygılarımla,", "en": "Kind regards,"}
@@ -195,8 +195,6 @@ async def generate(user_id: str, job_id: str, cv_id: str, language: str = "tr", 
             _clip(note, MAX_NOTE),
         ),
         purpose="cover_letter",
-        # Reasoning modeli (gpt-oss-20b) düşünmeye de bu paydan harcıyor; 3000'de canlıda
-        # finish_reason=length ile boş döndü.
         max_tokens=6000,
         temperature=0.5,
         attempt_timeout=ATTEMPT_TIMEOUT,

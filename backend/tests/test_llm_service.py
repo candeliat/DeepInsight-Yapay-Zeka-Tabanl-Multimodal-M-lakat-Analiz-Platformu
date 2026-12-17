@@ -522,15 +522,16 @@ def _models_and_formats(svc):
 
 @pytest.mark.parametrize("purpose,provider,model,disabled", [
     ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
-    ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
-    ("evaluation", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", False),
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "qwen/qwen4-35b-a3b", True),
+    ("evaluation", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("cover_letter", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-super-vl-120b-a12b", True),
     ("cv_profile", "https://other.example/v1", "nvidia/nemotron-3-ultra-550b-a55b", False),
-    ("cv_profile", "https://integrate.api.nvidia.com/v1", "openai/gpt-oss-20b", False),
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "test/ayarsiz-model", False),
     ("question", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
-    ("question_from_bank", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
+    ("question_from_bank", "https://integrate.api.nvidia.com/v1", "qwen/qwen4-35b-a3b", True),
     ("question_candidate", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
 ])
-def test_cv_extraction_reserves_output_budget_without_changing_other_calls(monkeypatch, purpose, provider, model, disabled):
+def test_thinking_is_disabled_only_for_known_models_on_nim(monkeypatch, purpose, provider, model, disabled):
     monkeypatch.setattr(llm_service_module.settings, "LLM_BASE_URL", provider)
     svc = _service_with_mock_client()
     svc.FREE_MODELS = [model]
@@ -551,31 +552,57 @@ def test_streaming_question_uses_visible_output_budget_on_nim(monkeypatch):
     }
 
 
-JSON_FREE, JSON_OK = next(iter(LLMService.JSON_MODE_UNSUPPORTED)), "test/json-destekli-model"
+JSON_FREE, JSON_OK = "test/json-desteksiz-model", "test/json-destekli-model"
+
+
+def test_evaluation_uses_its_own_model_order():
+    svc = _service_with_mock_client()
+    order = svc._available_models("evaluation")
+    preferred = LLMService.PREFERRED_MODELS["evaluation"]
+    assert order[:len(preferred)] == preferred
+    assert sorted(order) == sorted(LLMService.FREE_MODELS)
+    assert svc._available_models("cv_profile") == LLMService.FREE_MODELS
+
+
+def test_removed_model_410_opens_circuit():
+    svc = _service_with_mock_client()
+    gone, ok = LLMService.FREE_MODELS[:2]
+
+    async def _create(*args, **kwargs):
+        if kwargs["model"] == gone:
+            raise _api_error(APIStatusError, 410)
+        return _fake_response("Soru?", _fake_usage())
+
+    svc.client.chat.completions.create.side_effect = _create
+    for _ in range(llm_service_module.settings.LLM_BREAKER_THRESHOLD):
+        run(svc.get_next_question("cevap", [], "Rol", "Konu", 1, 5))
+    assert svc._available_models()[0] == ok
 
 
 def test_json_mode_is_not_sent_to_models_that_return_empty_content():
     svc = _service_with_mock_client()
     svc.FREE_MODELS = [JSON_FREE, JSON_OK]
+    svc.JSON_MODE_UNSUPPORTED = {JSON_FREE}
     svc.client.chat.completions.create.side_effect = [
         _fake_response('{"technical_score": 80, "confidence_score": 70, "vocabulary_score": 75, "feedback": "iyi"}', _fake_usage()),
     ]
     result = run(svc.get_final_evaluation([], "Rol", "Konu"))
     assert result["technical_score"] == 80
     model, fmt = _models_and_formats(svc)[0]
-    assert model in LLMService.JSON_MODE_UNSUPPORTED and fmt is None
+    assert model == JSON_FREE and fmt is None
 
 
 def test_json_mode_still_sent_to_other_models():
     svc = _service_with_mock_client()
     svc.FREE_MODELS = [JSON_FREE, JSON_OK]
+    svc.JSON_MODE_UNSUPPORTED = {JSON_FREE}
     svc.client.chat.completions.create.side_effect = [
         _fake_response(""),
         _fake_response('{"technical_score": 60, "feedback": "ok"}', _fake_usage()),
     ]
     run(svc.get_final_evaluation([], "Rol", "Konu"))
     second_model, fmt = _models_and_formats(svc)[1]
-    assert second_model not in LLMService.JSON_MODE_UNSUPPORTED
+    assert second_model == JSON_OK
     assert fmt == {"type": "json_object"}
 
 

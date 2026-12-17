@@ -59,8 +59,7 @@ class Settings:
     # Aşılırsa o deneme başarısız sayılıp sıradaki fallback modele geçilir.
     LLM_ATTEMPT_MAX_DURATION: float = float(os.getenv("LLM_ATTEMPT_MAX_DURATION", "30"))
     # Yapılandırılmış (JSON) çağrılar — mülakat değerlendirmesi, CV profili, ilan
-    # gereksinimleri — uzun rubrik/metinle daha çok reasoning yapıyor: canlı ölçümde
-    # gpt-oss-20b değerlendirmesi 18-27 sn sürdü, 30 sn sınırı ikinci modeli de kesiyordu.
+    # gereksinimleri — daha uzun çıktı üretir: CV profili genelde 7-16 sn, en uzun 48 sn ölçüldü.
     LLM_JSON_ATTEMPT_MAX_DURATION: float = float(os.getenv("LLM_JSON_ATTEMPT_MAX_DURATION", "60"))
     # Kurum maliyet raporu: model başına fiyat (USD / 1M token), JSON: {"model": {"input": 0.1, "output": 0.4}}.
     # Fiyatı tanımlı olmayan model için tahmini maliyet hesaplanmaz (raporda "fiyat tanımlı değil").

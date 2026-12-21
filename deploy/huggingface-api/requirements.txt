@@ -1,5 +1,5 @@
 # Space installs this file before copying application source; keep it self-contained.
-gradio==6.31.0
+gradio==6.32.0
 # Version is pinned by the Space platform itself; our own pin conflicts when it moves.
 spaces
 torch==2.13.0

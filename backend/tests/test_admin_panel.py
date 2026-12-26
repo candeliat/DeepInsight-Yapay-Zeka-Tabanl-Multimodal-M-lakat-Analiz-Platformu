@@ -145,6 +145,6 @@ def test_ai_usage_endpoint_passes_date_range(as_role, monkeypatch):
 def test_inventory_purposes_have_timeouts(as_role):
     from app.core.config import settings
     purposes = {p["purpose"]: p for p in as_role("admin").get("/api/v1/admin/ai-inventory").json()["llm"]["purposes"]}
-    assert purposes["cover_letter"]["timeout_s"] == 45
+    assert purposes["cover_letter"]["timeout_s"] == 30
     assert purposes["evaluation"]["timeout_s"] == settings.LLM_JSON_ATTEMPT_MAX_DURATION
     assert purposes["question_stream"]["timeout_s"] == settings.LLM_ATTEMPT_MAX_DURATION

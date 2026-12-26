@@ -100,3 +100,21 @@ def root():
     Health check or root endpoint.
     """
     return {"status": "ok", "message": "DeepInsight API is running"}
+
+
+@app.get("/api/v1/health")
+async def health():
+    """Veritabanına tek satırlık bir sorgu atar. GitHub'daki zamanlanmış görev bunu çağırır
+    (.github/workflows/uyanik-tut.yml): ücretsiz Supabase projesi boşta kalınca duraklatılıyor,
+    Hugging Face sunucusu da uyuyor. Yanıtta veri yoktur, yalnızca durum."""
+    import asyncio
+    from app.core.database import run, supabase
+
+    if not supabase:
+        return JSONResponse(status_code=503, content={"status": "error", "database": "yapılandırılmamış"})
+    try:
+        await asyncio.wait_for(run(supabase.table("question_bank").select("id").limit(1)), timeout=15)
+    except Exception as e:
+        logging.getLogger(__name__).warning("Sağlık kontrolü: veritabanına ulaşılamadı: %s", type(e).__name__)
+        return JSONResponse(status_code=503, content={"status": "error", "database": "ulaşılamıyor"})
+    return {"status": "ok", "database": "ok"}

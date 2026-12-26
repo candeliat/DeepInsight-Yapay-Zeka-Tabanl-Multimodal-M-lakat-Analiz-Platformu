@@ -1,0 +1,39 @@
+# Canlı sistemi uyanık tutar ve sağlığını denetler.
+# Ücretsiz Supabase projesi birkaç gün az kullanılınca duraklatılıyor (2026-12-26'da canlı
+# veritabanı 9 günlük boşlukta durdu), Hugging Face sunucusu da boşta uyuyor. 6 saatte bir
+# API'nin /api/v1/health adresi çağrılır; o da veritabanına tek satırlık bir sorgu atar.
+# Uyanma birkaç dakika sürebildiği için 10 dakika boyunca yeniden denenir; yine yanıt
+# gelmezse görev kırmızı olur ve GitHub depo sahibine e-posta gönderir.
+# Not: GitHub, 60 gün hiç commit almayan herkese açık depolarda zamanlanmış görevleri kapatır.
+name: Canlı sistemi uyanık tut
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uyanik-tut
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: API ve veritabanı
+        run: |
+          url="https://candeliat-deneme.hf.space/api/v1/health"
+          deadline=$(( $(date +%s) + 600 ))
+          while :; do
+            code=$(curl -s -o body.txt -w '%{http_code}' -m 60 "$url" || echo 000)
+            echo "$(date -u +%T) HTTP $code $(head -c 200 body.txt 2>/dev/null)"
+            [ "$code" = 200 ] && exit 0
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Canlı API 10 dakikada sağlıklı yanıt vermedi (son durum: HTTP $code)"
+              exit 1
+            fi
+            sleep 30
+          done

@@ -236,21 +236,22 @@ class LLMService:
     # NVIDIA build.nvidia.com API kataloğunda GERÇEK canlı istekle doğrulanmış
     # modeller (GET /v1/models listesindeki birçok model bu anahtarla 404
     # veriyor ya da 60sn+ timeout'a giriyor — sadece fiilen çalışanlar burada).
-    # 2026-12-17 ölçümü (scripts/llm_olcum.py, uygulamanın kendi promptları, düşünme kapalı):
-    # üç model de beş işin hepsinde 6/6; CV profili medyan qwen 9 sn, super-vl 7 sn, ultra 16 sn.
-    # İstenen uzunlukta ön yazıyı yalnızca qwen yazdı. Çıkarılanlar: gpt-oss-20b (410,
-    # katalogdan kaldırıldı), lightning-30b (orta ve güçlü adaya aynı puanı verdi, soruyu bozdu).
-    # Listeyi değiştirmeden önce aynı betikle ölçün.
+    # Ücretsiz katalog birkaç günde değişiyor; listeyi değiştirmeden önce scripts/llm_olcum.py ile ölçün.
+    # 2026-12-17: qwen4, super-vl ve ultra beş işte 6/6.
+    # 2026-12-26: ultra her çağrıda 404 (listede görünse de), qwen4 3 işten 2'sinde 60 sn zaman
+    # aşımı; super-vl yine 11/12, lightning (düşünme kapalı) 12/12. İki ölçümde de güvenilir kalan
+    # super-vl başa alındı. lightning soru geçişini ara sıra bozuyor ve orta/güçlü adayı
+    # ayırt etmekte zayıf, bu yüzden en sonda.
     FREE_MODELS = [
-        "qwen/qwen4-35b-a3b",
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "nvidia/nemotron-3-ultra-550b-a55b",
+        "qwen/qwen4-35b-a3b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
     ]
     # Belirli bir iş için öne alınan modeller (kalanlar FREE_MODELS sırasıyla arkadan gelir).
-    # Değerlendirme: ultra aynı cevaplara her denemede aynı puanı verdi; super-vl ona en yakın
-    # puanlayan model. Adayların puanları modele göre oynamasın diye sıra burada sabit.
+    # Değerlendirme: puanlar modele göre oynamasın diye en tutarlı puanlayanlar önde
+    # (2026-12-17'de super-vl ve qwen4 zayıf/orta/güçlü adayı net ayırdı, lightning ayıramadı).
     PREFERRED_MODELS = {
-        "evaluation": ["nvidia/nemotron-3-ultra-550b-a55b", "nvidia/nemotron-3.5-super-vl-120b-a12b"],
+        "evaluation": ["nvidia/nemotron-3.5-super-vl-120b-a12b", "qwen/qwen4-35b-a3b"],
     }
     # Bu anahtarla denenen diğer modellerin büyük kısmı erişilemez olduğu için
     # şu an doğrulanmış ekstra bir model yok. Yeni bir model doğrulandığında
@@ -261,12 +262,12 @@ class LLMService:
     JSON_MODE_UNSUPPORTED: set[str] = set()
 
     # "Düşünme" kapatılan modeller. Açıkken düşünme metni max_tokens ve süre payını yiyor:
-    # aynı ölçümde lightning ilan ve ön yazıda 0/4 kaldı, ultra değerlendirmesi 17 sn'ye
-    # çıktı ve puanları daha oynaktı.
+    # 2026-12-17 ölçümünde lightning ilan ve ön yazıda 0/4 kaldı (kapalıyken 6/6), ultra
+    # değerlendirmesi 17 sn'ye çıktı ve puanları daha oynaktı.
     THINKING_DISABLED = {
         "qwen/qwen4-35b-a3b",
         "nvidia/nemotron-3.5-super-vl-120b-a12b",
-        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
     }
 
     @classmethod

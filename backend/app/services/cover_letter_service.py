@@ -24,7 +24,7 @@ LANGUAGES = {"tr", "en"}
 TONES = {"resmi", "samimi"}
 MAX_NOTE = 500
 # Ön yazı düşünme kapalıyken 5-16 sn sürüyor; takılan modelde kullanıcıyı uzun bekletmeden yedeğe geçilir.
-ATTEMPT_TIMEOUT = 45
+ATTEMPT_TIMEOUT = 30
 
 _GREETING = {"tr": "Sayın İşe Alım Ekibi,", "en": "Dear Hiring Team,"}
 _CLOSING = {"tr": "Saygılarımla,", "en": "Kind regards,"}

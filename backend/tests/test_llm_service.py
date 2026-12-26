@@ -521,15 +521,15 @@ def _models_and_formats(svc):
 
 
 @pytest.mark.parametrize("purpose,provider,model,disabled", [
-    ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("cv_profile", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
     ("cv_profile", "https://integrate.api.nvidia.com/v1", "qwen/qwen4-35b-a3b", True),
-    ("evaluation", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("evaluation", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
     ("cover_letter", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-super-vl-120b-a12b", True),
-    ("cv_profile", "https://other.example/v1", "nvidia/nemotron-3-ultra-550b-a55b", False),
+    ("cv_profile", "https://other.example/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", False),
     ("cv_profile", "https://integrate.api.nvidia.com/v1", "test/ayarsiz-model", False),
-    ("question", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("question", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
     ("question_from_bank", "https://integrate.api.nvidia.com/v1", "qwen/qwen4-35b-a3b", True),
-    ("question_candidate", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b", True),
+    ("question_candidate", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3.5-lightning-30b-a3b", True),
 ])
 def test_thinking_is_disabled_only_for_known_models_on_nim(monkeypatch, purpose, provider, model, disabled):
     monkeypatch.setattr(llm_service_module.settings, "LLM_BASE_URL", provider)
@@ -544,7 +544,7 @@ def test_thinking_is_disabled_only_for_known_models_on_nim(monkeypatch, purpose,
 def test_streaming_question_uses_visible_output_budget_on_nim(monkeypatch):
     monkeypatch.setattr(llm_service_module.settings, "LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
     svc = _service_with_mock_client()
-    svc.FREE_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b"]
+    svc.FREE_MODELS = ["nvidia/nemotron-3.5-lightning-30b-a3b"]
     svc.client.chat.completions.create.return_value = _FakeStream(["Python sorusu?"])
     assert run_stream(svc.stream_next_question("cevap", [], "Rol", "Python", 2, 5)) == "Python sorusu?"
     assert svc.client.chat.completions.create.call_args.kwargs["extra_body"] == {

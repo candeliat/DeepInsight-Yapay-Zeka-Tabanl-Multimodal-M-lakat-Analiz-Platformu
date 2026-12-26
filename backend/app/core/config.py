@@ -59,8 +59,10 @@ class Settings:
     # Aşılırsa o deneme başarısız sayılıp sıradaki fallback modele geçilir.
     LLM_ATTEMPT_MAX_DURATION: float = float(os.getenv("LLM_ATTEMPT_MAX_DURATION", "30"))
     # Yapılandırılmış (JSON) çağrılar — mülakat değerlendirmesi, CV profili, ilan
-    # gereksinimleri — daha uzun çıktı üretir: CV profili genelde 7-16 sn, en uzun 48 sn ölçüldü.
-    LLM_JSON_ATTEMPT_MAX_DURATION: float = float(os.getenv("LLM_JSON_ATTEMPT_MAX_DURATION", "60"))
+    # gereksinimleri — daha uzun çıktı üretir. Sağlıklı modelde CV profili 7-13 sn, ön yazı 5-12 sn;
+    # takılan model ise 60 sn'nin sonunda bile yanıt vermiyor (2026-12-26). Sınır kısa tutulur ki
+    # takılan model kullanıcıyı bekletmeden yedeğe geçilsin.
+    LLM_JSON_ATTEMPT_MAX_DURATION: float = float(os.getenv("LLM_JSON_ATTEMPT_MAX_DURATION", "30"))
     # Kurum maliyet raporu: model başına fiyat (USD / 1M token), JSON: {"model": {"input": 0.1, "output": 0.4}}.
     # Fiyatı tanımlı olmayan model için tahmini maliyet hesaplanmaz (raporda "fiyat tanımlı değil").
     LLM_PRICES_JSON: str = os.getenv("LLM_PRICES_JSON", "")

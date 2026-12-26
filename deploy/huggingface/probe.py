@@ -89,7 +89,10 @@ def cpu_worker_main():
             tf.config.threading.set_intra_op_parallelism_threads(2)
             tf.config.threading.set_inter_op_parallelism_threads(1)
             stage = "frames"
-            frames = VideoAnalyzer.extract_frames(args.video, fps=1, max_frames=20, max_width=640)
+            # Saniyede 1 kare, en çok 120: 6,5 dakikalık kayıtta ~4 sn'de bir, 10 dakikada ~8 sn'de bir
+            # kare. 20 karede (16 sn'de bir) göz teması ve duygu birkaç anlık görüntüye dayanıyordu.
+            # Kare başına ~0,35 sn CPU (2 çekirdek, 2026-12-26 ölçümü); 300 sn işçi sınırının çok altında.
+            frames = VideoAnalyzer.extract_frames(args.video, fps=1, max_frames=120, max_width=640)
             try:
                 stage = "deepface"
                 emotions = VideoAnalyzer.analyze_emotions(frames)

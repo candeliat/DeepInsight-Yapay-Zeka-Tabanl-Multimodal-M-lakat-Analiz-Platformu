@@ -118,6 +118,11 @@ export default function InterviewRoomPage() {
   }, []);
 
   // Seçilen CV/ilan yüklenir; rol/konu/zorluk önerilir (kullanıcı değiştirebilir). İlan varsa öneri ilandan.
+  // Önerinin hangi seçim için yüklendiği; seçim değişip yanıt gelmeden başlatılırsa eski rol/konu gider.
+  const [prefillKey, setPrefillKey] = useState("");
+  const selectionKey = `${cvId}|${jobId}`;
+  const personalizing = Boolean(cvId || jobId) && prefillKey !== selectionKey;
+
   useEffect(() => {
     if (!cvId && !jobId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
@@ -139,8 +144,13 @@ export default function InterviewRoomPage() {
         if (suggestedRole) setRole(suggestedRole);
         if (skills.length > 0) setTopic(skills.slice(0, 2).join(" ve "));
         if (suggestedLevel) setDifficulty(suggestedLevel);
+        setPrefillKey(`${cvId}|${jobId}`);
       })
-      .catch((e) => !cancelled && setStartError(e instanceof Error ? e.message : "CV veya ilan yüklenemedi."));
+      .catch((e) => {
+        if (cancelled) return;
+        setStartError(e instanceof Error ? e.message : "CV veya ilan yüklenemedi.");
+        setPrefillKey(`${cvId}|${jobId}`); // öneri yok ama kullanıcı yine de başlayabilir
+      });
     return () => {
       cancelled = true;
     };
@@ -419,6 +429,7 @@ export default function InterviewRoomPage() {
   // ----------------------------------------------------------------------
   const handleStartInterview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (personalizing) return;
     setStartError(null);
     if (!videoConsent?.granted && !consentChecked) {
       setStartError("Görüntülü mülakat için video analizine onam vermeniz gerekir. Kamerasız devam etmek için Yazılı Mülakat'ı kullanabilirsiniz.");
@@ -785,8 +796,10 @@ export default function InterviewRoomPage() {
               <p role="alert" className="text-xs font-semibold text-destructive bg-destructive/10 rounded-xl px-4 py-3">{startError}</p>
             )}
 
-            <Button type="submit" size="lg" disabled={isThinking || (!videoConsent?.granted && !consentChecked)} className="w-full">
-              {waitingCamera ? (
+            <Button type="submit" size="lg" disabled={isThinking || personalizing || (!videoConsent?.granted && !consentChecked)} className="w-full">
+              {personalizing ? (
+                <><Loader2 className="w-5 h-5 animate-spin" /> CV/ilana göre hazırlanıyor...</>
+              ) : waitingCamera ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Tarayıcının kamera/mikrofon izin penceresini onaylayın...</>
               ) : isThinking ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Hazırlanıyor...</>

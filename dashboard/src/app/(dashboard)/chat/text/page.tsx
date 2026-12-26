@@ -197,6 +197,11 @@ function TextInterviewContent() {
 
   // CV ve/veya ilan seçilmişse yükle; rol/konu/zorluğu öner (kullanıcı değiştirebilir).
   // İlan varsa öneriler ilandan, yoksa CV profilinden gelir.
+  // Önerinin hangi seçim için yüklendiği; seçim değişip yanıt gelmeden başlatılırsa eski rol/konu gider.
+  const [prefillKey, setPrefillKey] = useState("");
+  const selectionKey = `${cvId}|${jobId}`;
+  const personalizing = Boolean(cvId || jobId) && prefillKey !== selectionKey;
+
   useEffect(() => {
     if (!cvId && !jobId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- seçim kaldırılınca önceki kayıt temizlenir
@@ -218,8 +223,13 @@ function TextInterviewContent() {
         if (suggestedRole) setRole(suggestedRole);
         if (skills.length > 0) setTopic(skills.slice(0, 2).join(" ve "));
         if (suggestedLevel) setDifficulty(suggestedLevel);
+        setPrefillKey(`${cvId}|${jobId}`);
       })
-      .catch((e) => !cancelled && setStartError(e instanceof Error ? e.message : "CV veya ilan yüklenemedi."));
+      .catch((e) => {
+        if (cancelled) return;
+        setStartError(e instanceof Error ? e.message : "CV veya ilan yüklenemedi.");
+        setPrefillKey(`${cvId}|${jobId}`); // öneri yok ama kullanıcı yine de başlayabilir
+      });
     return () => {
       cancelled = true;
     };
@@ -241,6 +251,7 @@ function TextInterviewContent() {
   // ----------------------------------------------------------------------
   const handleStartInterview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (personalizing) return;
     setIsThinking(true);
     setStartError(null);
 
@@ -502,8 +513,10 @@ function TextInterviewContent() {
               </p>
             )}
 
-            <Button type="submit" size="lg" disabled={isThinking} className="w-full">
-              {isThinking ? (
+            <Button type="submit" size="lg" disabled={isThinking || personalizing} className="w-full">
+              {personalizing ? (
+                <><Loader2 className="w-5 h-5 animate-spin" /> CV/ilana göre hazırlanıyor...</>
+              ) : isThinking ? (
                 <><Loader2 className="w-5 h-5 animate-spin" /> Hazırlanıyor...</>
               ) : (
                 <><Play className="w-5 h-5 fill-current" /> Mülakata Başla</>

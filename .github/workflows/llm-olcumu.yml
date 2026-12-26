@@ -1,0 +1,55 @@
+# Haftalık yapay zekâ modeli ölçümü.
+# NVIDIA'nın ücretsiz kataloğu birkaç günde değişiyor: 2026-12-17'de en iyi iki model 9 gün sonra
+# biri 404, diğeri zaman aşımıyla çalışmaz hale gelmişti. Uygulama yedek modele geçtiği için hata
+# görünmüyor ama kullanıcı her adımda dakikalarca bekliyordu. Bu görev zincirdeki modelleri
+# uygulamanın kendi promptları ve uydurma verilerle (gerçek kullanıcı verisi yok) ölçer.
+# Bir model bir işte denemelerin yarısından azında başarılıysa görev kırmızı olur ve GitHub depo
+# sahibine e-posta gönderir; sonuç tablosu görevin özet sayfasındadır.
+# Gerekli gizli değer: depo ayarlarında Actions secret olarak LLM_API_KEY.
+name: Haftalık LLM ölçümü
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: llm-olcumu
+  cancel-in-progress: false
+
+jobs:
+  olcum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+      SUPABASE_URL: ""
+      SUPABASE_KEY: ""
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Bağımlılıklar (ağır ML paketleri hariç)
+        working-directory: backend
+        run: |
+          grep -vE '^(deepface|tensorflow|tf-keras|mtcnn|mediapipe|openai-whisper|sentence-transformers|easyocr|imageio-ffmpeg)\b' \
+            requirements.txt > "$RUNNER_TEMP/requirements-ci.txt"
+          python -m pip install --upgrade pip
+          pip install -r "$RUNNER_TEMP/requirements-ci.txt"
+
+      # Deneme süresi uygulamadaki gibi 30 sn: daha uzun süren model kullanıcıyı bekletiyor demektir.
+      - name: Zincirdeki modelleri ölç
+        run: |
+          if [ -z "$LLM_API_KEY" ]; then
+            echo "::error::LLM_API_KEY adlı Actions secret tanımlı değil (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          python scripts/llm_olcum.py --check --repeat 3 --timeout 30

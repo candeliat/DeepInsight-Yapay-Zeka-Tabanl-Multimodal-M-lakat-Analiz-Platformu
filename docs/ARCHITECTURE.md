@@ -131,8 +131,9 @@ Tüm çağrılar `llm_service` üzerinden: modeller sırayla denenir (`nemotron-
 `qwen4-35b-a3b` → `nemotron-3.5-lightning-30b-a3b`); mülakat değerlendirmesinde puanlar tutarlı kalsın diye
 `super-vl` → `qwen4` önde (`PREFERRED_MODELS`). Üst üste hatada model başına devre kesici devreye girer.
 NVIDIA'nın ücretsiz kataloğu birkaç günde değişiyor: modeller haber vermeden kaldırılıyor (404/410, listede
-görünse bile) ya da zaman aşımına düşüyor. Zinciri değiştirmeden önce ve pilot süresince haftada bir
-`scripts/llm_olcum.py` ile ölçün. Modellerin "düşünme" adımı kapalıdır; açıkken token ve süre payını yiyip
+görünse bile) ya da zaman aşımına düşüyor. Zinciri değiştirmeden önce `scripts/llm_olcum.py` ile ölçün;
+`.github/workflows/llm-olcumu.yml` her pazartesi zinciri ölçer, sorunlu model varsa kırmızı olur
+(Actions secret olarak `LLM_API_KEY` gerekir). Modellerin "düşünme" adımı kapalıdır; açıkken token ve süre payını yiyip
 yanıtı boş ya da yarım bırakıyordu. Kullanıcıya sağlayıcının ham hatası değil, genel bir "servise
 ulaşılamıyor" mesajı döner. Deneme süresi genel ve yapılandırılmış çıktıda 30 sn, ön yazıda 30 sn. Her deneme
 `llm_usage`'a yazılır; istek bağlamı (`bind_usage_context`) mülakatı ve kurumu ekler. Hangi

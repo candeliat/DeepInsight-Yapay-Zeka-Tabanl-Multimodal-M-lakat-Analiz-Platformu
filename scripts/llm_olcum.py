@@ -6,6 +6,7 @@ Anahtar backend/.env içindeki LLM_API_KEY'den okunur.
   python scripts/llm_olcum.py --list                         # sağlayıcının model listesi
   python scripts/llm_olcum.py --models a/b c/d --repeat 5    # seçili modeller
   python scripts/llm_olcum.py --tasks cv cover --thinking off
+  python scripts/llm_olcum.py --check --timeout 30           # haftalık görev: zincirde sorun varsa çıkış 1
 
 Sütunlar: başarılı/deneme, medyan ve en uzun süre, hatalar, son çıktının içerik eksikleri.
 """
@@ -164,12 +165,20 @@ async def main():
     parser.add_argument("--timeout", type=float, default=60)
     parser.add_argument("--parallel", type=int, default=3, help="aynı anda kaç model ölçülür")
     parser.add_argument("--show", action="store_true", help="çıktıları da yaz")
+    parser.add_argument("--check", action="store_true",
+                        help="bir model bir işte denemelerin yarısından azında başarılıysa çıkış kodu 1")
     args = parser.parse_args()
     service = llm.LLMService()
     if args.list:
         print("\n".join(sorted([m.id async for m in service.client.models.list()])))
         return
     gate = asyncio.Semaphore(args.parallel)
+    rows, failing = [], []
+    if args.check:
+        listed = {m.id async for m in service.client.models.list()}
+        for model in args.models:
+            if model not in listed:
+                failing.append(f"{model}: sağlayıcının model listesinde yok")
 
     async def measure(model):
         async with gate:
@@ -188,8 +197,23 @@ async def main():
                 total = len(times) + sum(errors.values())
                 speed = f"medyan {statistics.median(times):5.1f} sn, en uzun {max(times):5.1f}" if times else "-"
                 print(f"{model:44}{task:9}{len(times)}/{total}  {speed}  {dict(errors) or ''} {dict(notes) or ''}", flush=True)
+                rows.append((model, task, len(times), total, speed, dict(errors), dict(notes)))
+                if len(times) * 2 < args.repeat:
+                    failing.append(f"{model} / {task}: {len(times)}/{args.repeat} başarılı {dict(errors) or ''}")
 
     await asyncio.gather(*(measure(m) for m in args.models))
+
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as out:
+            out.write("| Model | İş | Başarılı | Süre | Hatalar | Notlar |\n|---|---|---|---|---|---|\n")
+            for model, task, ok, total, speed, errors, notes in sorted(rows):
+                out.write(f"| {model} | {task} | {ok}/{total} | {speed} | {errors or ''} | {notes or ''} |\n")
+            if failing:
+                out.write("\n**Sorunlu:**\n" + "".join(f"- {f}\n" for f in failing))
+    if args.check and failing:
+        print("\nSORUNLU:\n" + "\n".join(failing))
+        sys.exit(1)
 
 
 if __name__ == "__main__":

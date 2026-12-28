@@ -2,17 +2,17 @@
 # CI'da aynı sonucu verir. Güncellemek için sürümü burada değiştirip testleri çalıştırın.
 
 # --- API ---
-fastapi==0.168.3
+fastapi==0.168.4
 uvicorn==0.58.0
 pydantic==2.14.4
 email-validator==2.4.0
-python-multipart==0.0.36
+python-multipart==0.0.37
 python-dotenv==1.2.4
 httpx==0.28.1
 supabase==2.34.3
 PyJWT==2.15.1  # erişim token'ının yerel (JWKS) doğrulaması
 cryptography==50.0.2  # ES256 imza doğrulaması
-openai==3.72.0
+openai==3.76.1
 numpy==2.5.5
 scipy==1.18.1  # pilot raporu: eşleştirilmiş t-testi / Wilcoxon
 
@@ -27,11 +27,11 @@ gradio_client==2.7.2  # optional HF analysis backend; imported only when enabled
 deepface==0.0.106
 # DeepFace TensorFlow'u sürümsüz çeker; 2.16+ Keras 3 ile gelir ve DeepFace eski API için tf-keras ister
 # (yoksa import ValueError). Sürümler birlikte sabit: tf-keras, tensorflow ile aynı sürüm olmalı.
-tensorflow==2.22.0
+tensorflow==2.22.1
 tf-keras==2.22.0
 # Duygu analizinde yüz bulucu (analytics.EMOTION_FACE_DETECTOR); DeepFace bağımlılığı, burada sabitlenir.
 mtcnn==1.0.0
-mediapipe==1.4.0
+mediapipe==1.5.0
 openai-whisper==20250625
 librosa==1.1.0
 soundfile==0.14.0

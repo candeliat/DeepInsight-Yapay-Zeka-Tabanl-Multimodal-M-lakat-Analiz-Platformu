@@ -17,7 +17,7 @@
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.4",
     "@vinext/cloudflare": "1.5.1",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "js-cookie": "^3.0.8",
@@ -30,23 +30,23 @@
     "tailwind-merge": "^3.7.3",
     "tailwindcss-animate": "^1.0.7",
     "vinext": "1.4.9",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.2.0",
+    "@cloudflare/vite-plugin": "2.2.3",
     "@tailwindcss/postcss": "^4",
     "@types/js-cookie": "^3.0.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "@vitejs/plugin-rsc": "0.5.41",
-    "cf": "1.1.0",
+    "cf": "1.4.0",
     "eslint": "^9",
     "eslint-config-next": "^16.5.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "type": "module",
   "overrides": {
